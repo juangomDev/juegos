@@ -1,0 +1,35 @@
+// Punto de entrada: conecta módulos y define transiciones entre pantallas.
+// No contiene lógica de juego: solo ensambla las piezas.
+// Al ser <script type="module">, el navegador lo ejecuta tras parsear el HTML,
+// así que el canvas ya existe y no hace falta escuchar DOMContentLoaded.
+
+import { WIDTH, HEIGHT } from './config.js';
+import { createRenderer } from './render/canvas.js';
+import { createKeyboard } from './input/keyboard.js';
+import { SceneManager } from './core/sceneManager.js';
+import { MenuScene } from './scenes/menuScene.js';
+import { createGameScene } from './scenes/gameScene.js';
+import { startLoop } from './core/loop.js';
+
+const CANVAS_ID = 'game';
+
+function bootstrap() {
+  // 1) Renderer: dueño del canvas, del tamaño del mundo y del auto-resize
+  const renderer = createRenderer(CANVAS_ID, { width: WIDTH, height: HEIGHT });
+
+  // 2) Entrada del jugador y pila de pantallas
+  const keyboard = createKeyboard();
+  const sceneManager = new SceneManager();
+
+  // 3) Transición del menú a una partida nueva
+  const startNewGame = () =>
+    sceneManager.replace(createGameScene(sceneManager));
+
+  // 4) Pantalla inicial
+  sceneManager.push(new MenuScene({ onStart: startNewGame }));
+
+  // 5) Bucle: actualizar escenas -> preparar frame -> dibujar capas
+  startLoop({ renderer, sceneManager, keyboard });
+}
+
+bootstrap();

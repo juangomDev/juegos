@@ -1,0 +1,38 @@
+/* Estilos básicos para centrar el juego en la página */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #1a1a2e;
+  color: #f1f1f1;
+}
+
+.app {
+  text-align: center;
+}
+
+h1 {
+  margin: 0 0 12px;
+  font-size: 1.5rem;
+}
+
+canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 3px solid #f1f1f1;
+  background: #87ceeb; /* cielo provisional (también se puede dibujar por código) */
+}
+
+.hint {
+  margin-top: 10px;
+  font-size: 0.9rem;
+  opacity: 0.8;
+}

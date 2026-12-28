@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Juego de Plataformas - Aprendizaje</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <main class="app">
+    <h1>Juego de Plataformas</h1>
+    <!-- El canvas es el "lienzo" donde se dibuja el juego -->
+    <!-- El tamaño real se calcula automáticamente en JS manteniendo 16:9 -->
+    <canvas id="game"></canvas>
+    <p class="hint">Enter empezar · ← → o A/D mover · Espacio/W/↑ saltar · Esc/P pausa</p>
+  </main>
+
+  <!-- type="module" permite usar import/export entre archivos JS -->
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
