@@ -90,17 +90,33 @@ Construir un **juego de plataformas simple tipo Mario** para la web, usando **HT
 ---
 
 ## Fase 6 — Reglas básicas del juego
-- [x] **6.1 Reiniciar al caer**
-  - Si el jugador cae por debajo de la pantalla, reiniciar su posición/velocidades.
-  - **Aprender:** estado inicial vs. estado en juego; función de `reset()`.
+- [x] **6.1 Perder una vida al caer**
+  - Si el jugador cae, pierde una vida y reaparece; al quedarse sin vidas, aparece la pantalla de fin.
+  - **Aprender:** vidas, estado de juego y reinicio del jugador.
 
 - [x] **6.2 Meta simple (opcional)**
-  - Añadir una “bandera” o “moneda” (un rectángulo). Al tocarla, mostrar “¡Ganaste!” y opción de reiniciar.
+  - Añadir una meta rectangular. Al estar dentro y saltar, mostrar “¡Ganaste!” y opción de reiniciar.
   - **Aprender:** condición de victoria; estados del juego (jugando / ganado).
+
+- [x] **6.3 Monedas y contador**
+  - Recoger monedas una sola vez y mostrar las monedas obtenidas respecto al total del nivel.
+  - **Aprender:** coleccionables, detección de colisiones y HUD.
+
+- [x] **6.4 Vidas**
+  - Comenzar con tres vidas; conservar las monedas al perder una y reiniciar todo al comenzar otra partida.
+  - **Aprender:** estado de partida, reaparición y condición de fin.
 
 ---
 
-## Fase 7 — Pulido y siguientes pasos (después de dominar lo básico)
+## Fase 7 — Selección y progresión de niveles
+- [x] Separar la definición de los mapas de la lógica que los construye.
+- [x] Crear dos niveles y una pantalla de selección con niveles bloqueados/desbloqueados.
+- [x] Desbloquear el siguiente nivel al ganar y permitir volver al selector desde las pantallas de pausa, victoria y fin.
+- [ ] Guardar el progreso desbloqueado entre sesiones.
+
+---
+
+## Fase 8 — Pulido y siguientes pasos (después de dominar lo básico)
 - [ ] **7.1 Depurar visualmente**
   - Dibujar cajas/valores (velocidad, onGround) para entender qué pasa.
   - **Aprender:** depuración de lógica de juego.
@@ -109,16 +125,16 @@ Construir un **juego de plataformas simple tipo Mario** para la web, usando **HT
   - [ ] Sprites y animaciones (reemplazar rectángulos por imágenes).
   - [ ] Tiles/mapa (nivel dibujado desde una grilla).
   - [ ] Enemigos y peligros (patrulla, daño, reinicio).
-  - [ ] Sonido y HUD (puntos, vidas).
+  - [ ] Sonido.
   - **Aprender:** cada mejora introduce un sistema nuevo sobre los fundamentos ya dominados.
 
 ---
 
-## Refactor de arquitectura (hecho tras la Fase 6)
-- [x] Jerarquía OOP: `GameObject` (padre) → `Platform`, `Ground`, `Goal`, `Player`
+## Refactor de arquitectura (hecho tras la Fase 7)
+- [x] Jerarquía OOP: `GameObject` (padre) → `Platform`, `Ground`, `Goal`, `Player`, `Coin`
 - [x] Reutilización: `cloneAt(x, y)` para replicar una plataforma con `w/h/color` definidos una sola vez
 - [x] Capas de dibujo ordenadas (`render/layers.js`, `scenes/scene.js`)
-- [x] Pila de escenas (`core/sceneManager.js`): `MenuScene`, `GameScene`, `PauseScene`, `WinScene`
+- [x] Pila de escenas (`core/sceneManager.js`): `MenuScene`, `LevelSelectScene`, `GameScene`, `PauseScene`, `WinScene`, `GameOverScene`
 - [x] Bucle genérico (`core/loop.js`) y física/colisiones separados como funciones
 - [x] Mundo lógico fijo 800×450 + canvas auto-dimensionado 16:9 con HiDPI (`render/canvas.js`)
 - [x] Config por responsabilidades (`PHYSICS`/`PLAYER`/`TEMPLATES` en tiles) + `dt` en unidades/segundo
@@ -129,6 +145,8 @@ Construir un **juego de plataformas simple tipo Mario** para la web, usando **HT
 - [ ] Sistema de coordenadas y dibujo en canvas
 - [ ] Bucle de juego (`update` / `draw`) y tiempo
 - [ ] Estado del juego y objetos
+- [ ] Coleccionables, contador y HUD
+- [ ] Vidas, reaparición y fin de partida
 - [ ] Entrada por teclado
 - [ ] Velocidad, gravedad y salto
 - [ ] Colisión AABB (detección) y resolución por ejes
@@ -138,5 +156,6 @@ Construir un **juego de plataformas simple tipo Mario** para la web, usando **HT
 - [ ] Se abre en el navegador
 - [ ] Un cuadrado se mueve izquierda/derecha y salta con gravedad
 - [ ] Hay suelo y plataformas y el jugador puede pararse sobre ellas (colisiones correctas)
-- [ ] Al caer fuera de la pantalla, el juego se reinicia
+- [ ] Al caer fuera de la pantalla, se pierde una vida; al agotarlas, se muestra fin de partida
+- [ ] Se recogen monedas y se actualiza el contador
 - [ ] El código está en `index.html`, `style.css`, `main.js` y entiendes qué hace cada parte

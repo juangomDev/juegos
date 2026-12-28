@@ -5,10 +5,21 @@ import { WIDTH, HEIGHT, FONT } from '../config.js';
 import { Scene } from './scene.js';
 
 export class WinScene extends Scene {
-  constructor({ manager, onRestart }) {
+  constructor({
+    manager,
+    levelName,
+    coins,
+    totalCoins,
+    onRestart,
+    onContinue,
+    onSelectLevel,
+    hasNextLevel,
+  }) {
     super({ blocking: true });
     this.manager = manager;
     this.onRestart = onRestart;
+    this.onContinue = onContinue;
+    this.onSelectLevel = onSelectLevel;
 
     this.addLayer((ctx) => {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
@@ -16,15 +27,38 @@ export class WinScene extends Scene {
 
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
-      ctx.font = FONT.title;
-      ctx.fillText('¡Ganaste!', WIDTH / 2, HEIGHT / 2 - 6);
+      ctx.font = FONT.winTitle;
+      ctx.fillText(`${levelName} completado`, WIDTH / 2, HEIGHT / 2 - 52);
 
-      ctx.font = FONT.body;
-      ctx.fillText('Pulsa R o Espacio para reiniciar', WIDTH / 2, HEIGHT / 2 + 22);
+      ctx.font = FONT.winBody;
+      ctx.fillText(
+        `Monedas: ${coins}/${totalCoins}`,
+        WIDTH / 2,
+        HEIGHT / 2 + 4
+      );
+      ctx.fillText(
+        hasNextLevel
+          ? 'Enter: siguiente · R/Espacio: repetir · Esc: niveles'
+          : 'Enter: niveles · R/Espacio: repetir',
+        WIDTH / 2,
+        HEIGHT / 2 + 56
+      );
     });
   }
 
   update(keyboard) {
+    if (keyboard.startPressed) {
+      keyboard.startPressed = false;
+      this.onContinue();
+      return;
+    }
+
+    if (keyboard.pausePressed) {
+      keyboard.pausePressed = false;
+      this.onSelectLevel();
+      return;
+    }
+
     if (keyboard.restartPressed || keyboard.jumpPressed) {
       keyboard.restartPressed = false;
       keyboard.jumpPressed = false;

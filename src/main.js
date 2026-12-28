@@ -8,7 +8,9 @@ import { createRenderer } from './render/canvas.js';
 import { createKeyboard } from './input/keyboard.js';
 import { SceneManager } from './core/sceneManager.js';
 import { MenuScene } from './scenes/menuScene.js';
+import { LevelSelectScene } from './scenes/levelSelectScene.js';
 import { createGameScene } from './scenes/gameScene.js';
+import { LEVELS } from './world/levelData.js';
 import { startLoop } from './core/loop.js';
 
 const CANVAS_ID = 'game';
@@ -20,13 +22,52 @@ function bootstrap() {
   // 2) Entrada del jugador y pila de pantallas
   const keyboard = createKeyboard();
   const sceneManager = new SceneManager();
+  let highestUnlockedLevel = 0;
 
-  // 3) Transición del menú a una partida nueva
-  const startNewGame = () =>
-    sceneManager.replace(createGameScene(sceneManager));
+  function showMenu() {
+    sceneManager.replace(new MenuScene({ onStart: showLevelSelect }));
+  }
+
+  function showLevelSelect() {
+    sceneManager.replace(
+      new LevelSelectScene({
+        levels: LEVELS,
+        highestUnlockedLevel,
+        onSelectLevel: startLevel,
+        onBack: showMenu,
+      })
+    );
+  }
+
+  function startLevel(levelIndex) {
+    const levelDefinition = LEVELS[levelIndex];
+    if (!levelDefinition || levelIndex > highestUnlockedLevel) return;
+
+    const nextLevelIndex = levelIndex + 1;
+    const hasNextLevel = nextLevelIndex < LEVELS.length;
+
+    sceneManager.replace(
+      createGameScene({
+        manager: sceneManager,
+        levelDefinition,
+        onLevelComplete: () => {
+          if (hasNextLevel) {
+            highestUnlockedLevel = Math.max(
+              highestUnlockedLevel,
+              nextLevelIndex
+            );
+          }
+        },
+        onNextLevel: hasNextLevel
+          ? () => startLevel(nextLevelIndex)
+          : null,
+        onSelectLevel: showLevelSelect,
+      })
+    );
+  }
 
   // 4) Pantalla inicial
-  sceneManager.push(new MenuScene({ onStart: startNewGame }));
+  sceneManager.push(new MenuScene({ onStart: showLevelSelect }));
 
   // 5) Bucle: actualizar escenas -> preparar frame -> dibujar capas
   startLoop({ renderer, sceneManager, keyboard });

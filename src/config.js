@@ -23,10 +23,17 @@ export const PLAYER = Object.freeze({
   SPAWN_ROW: ROWS - 3, // se apoya sobre el suelo (fila ROWS-1)
 });
 
+export const GAME = Object.freeze({
+  STARTING_LIVES: 3,
+});
+
 // Tipografía (en unidades de mundo; el escalado la ajusta a pantalla)
 export const FONT = Object.freeze({
-  title: 'bold 22px system-ui, sans-serif',
-  body: '12px system-ui, sans-serif',
+  title: 'bold 60px system-ui, sans-serif',
+  body: '36px system-ui, sans-serif',
+  winTitle: 'bold 100px system-ui, sans-serif',
+  winBody: '30px system-ui, sans-serif',
+  hud: 'bold 28px system-ui, sans-serif',
 });
 
 // Plantillas por tipo (tamaños en TILES, no en píxeles)
@@ -35,10 +42,11 @@ export const TEMPLATES = Object.freeze({
   ground:   Object.freeze({ wTiles: 1, hTiles: 1, color: '#3a5a40' }),
   goal:     Object.freeze({ wTiles: 1, hTiles: 2, color: '#ffd166' }),
   player:   Object.freeze({ wTiles: 1, hTiles: 2, color: '#e63946' }),
+  coin:     Object.freeze({ wTiles: 1, hTiles: 1, color: '#ffca3a' }),
 });
 
 // Agrupación cómoda: punto de entrada para main.js y las escenas
 export const CONFIG = Object.freeze({
   TILE, COLS, ROWS, WIDTH, HEIGHT,
-  PHYSICS, PLAYER, FONT, TEMPLATES,
+  PHYSICS, PLAYER, GAME, FONT, TEMPLATES,
 });

@@ -19,14 +19,14 @@ export class MenuScene extends Scene {
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.font = FONT.title;
-      ctx.fillText('JUEGO DE PLATAFORMAS', WIDTH / 2, HEIGHT / 2 - 22);
+      ctx.fillText('JUEGO DE PLATAFORMAS', WIDTH / 2, HEIGHT / 2 - 88);
 
       ctx.font = FONT.body;
-      ctx.fillText('Pulsa ENTER para empezar', WIDTH / 2, HEIGHT / 2 + 8);
+      ctx.fillText('Pulsa ENTER para elegir nivel', WIDTH / 2, HEIGHT / 2 + 8);
       ctx.fillText(
         '← → mover · Espacio saltar · Esc pausa',
         WIDTH / 2,
-        HEIGHT / 2 + 32
+        HEIGHT / 2 + 58
       );
     });
   }

@@ -12,6 +12,8 @@ export function createKeyboard() {
     restartPressed: false,
     startPressed: false,
     pausePressed: false,
+    leftPressed: false,
+    rightPressed: false,
   };
 
   // Mapa de teclas físicas -> acciones del juego.
@@ -36,6 +38,8 @@ export function createKeyboard() {
     restart: 'restartPressed',
     start: 'startPressed',
     pause: 'pausePressed',
+    left: 'leftPressed',
+    right: 'rightPressed',
   };
 
   window.addEventListener('keydown', (event) => {

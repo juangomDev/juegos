@@ -30,10 +30,12 @@ export class SceneManager {
     const top = this.current;
     if (!top) return;
 
-    // Si la escena superior es bloqueante (pausa, victoria, menú),
+    // Si la escena superior es bloqueante (menú, selector, pausa o overlays),
     // solo ella se actualiza: las de abajo quedan congeladas.
     if (top.blocking) {
       top.update(keyboard, dt);
+      keyboard.leftPressed = false;
+      keyboard.rightPressed = false;
       return;
     }
 
@@ -41,6 +43,8 @@ export class SceneManager {
     for (const scene of this.stack) {
       scene.update(keyboard, dt);
     }
+    keyboard.leftPressed = false;
+    keyboard.rightPressed = false;
   }
 
   draw(ctx) {

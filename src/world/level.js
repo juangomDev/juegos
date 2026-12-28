@@ -6,9 +6,10 @@
 import { Platform } from '../entities/platform.js';
 import { Ground } from '../entities/ground.js';
 import { Goal } from '../entities/goal.js';
+import { Coin } from '../entities/coin.js';
 import { createRect } from './entityFactory.js';
 
-export function createLevel({ tile, cols, rows, templates }) {
+export function createLevel({ tile, cols, rows, templates, definition }) {
   const groundRow = rows - 1; // última fila = suelo
 
   // Suelo con un hueco en el medio para poder caerse y probar el reinicio
@@ -22,23 +23,43 @@ export function createLevel({ tile, cols, rows, templates }) {
   // Mismo suelo, otra columna: cloneAt conserva w/h/color y la subclase
   const groundRight = groundLeft.cloneAt(rightCol * tile, groundRow * tile);
 
-  // Plataforma flotante creada desde su plantilla (5x1 celdas) y replicada
-  // con cloneAt en otras celdas, sin repetir tamaño ni color.
-  const firstPlatform = createRect(Platform, templates.platform, 4, groundRow - 3, tile);
+  const [firstPlatformPosition, ...otherPlatformPositions] = definition.platforms;
+  const firstPlatform = createRect(
+    Platform,
+    templates.platform,
+    firstPlatformPosition.col,
+    groundRow - firstPlatformPosition.rowOffset,
+    tile
+  );
 
   return {
     platforms: [
       groundLeft,
       groundRight,
-
       firstPlatform,
-      firstPlatform.cloneAt(12 * tile, (groundRow - 5) * tile),
-      firstPlatform.cloneAt(20 * tile, (groundRow - 7) * tile),
-      firstPlatform.cloneAt(30 * tile, (groundRow - 5) * tile),
-      firstPlatform.cloneAt(38 * tile, (groundRow - 3) * tile),
+      ...otherPlatformPositions.map((position) =>
+        firstPlatform.cloneAt(
+          position.col * tile,
+          (groundRow - position.rowOffset) * tile
+        )
+      ),
     ],
-    // Meta (bandera) sobre la última plataforma
-    goal: createRect(Goal, templates.goal, 41, groundRow - 5, tile),
+    collectibles: definition.collectibles.map((position) =>
+      createRect(
+        Coin,
+        templates.coin,
+        position.col,
+        groundRow - position.rowOffset,
+        tile
+      )
+    ),
+    goal: createRect(
+      Goal,
+      templates.goal,
+      definition.goal.col,
+      groundRow - definition.goal.rowOffset,
+      tile
+    ),
   };
 }
 
@@ -49,5 +70,8 @@ export function drawLevel(ctx, level) {
   }
   if (level.goal) {
     level.goal.draw(ctx);
+  }
+  for (const collectible of level.collectibles) {
+    collectible.draw(ctx);
   }
 }

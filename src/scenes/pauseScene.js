@@ -5,9 +5,11 @@ import { WIDTH, HEIGHT, FONT } from '../config.js';
 import { Scene } from './scene.js';
 
 export class PauseScene extends Scene {
-  constructor({ manager }) {
+  constructor({ manager, onRestart, onSelectLevel }) {
     super({ blocking: true });
     this.manager = manager;
+    this.onRestart = onRestart;
+    this.onSelectLevel = onSelectLevel;
 
     // Capa única encima del juego: fondo oscuro + texto
     this.addLayer((ctx) => {
@@ -20,7 +22,11 @@ export class PauseScene extends Scene {
       ctx.fillText('PAUSA', WIDTH / 2, HEIGHT / 2 - 6);
 
       ctx.font = FONT.body;
-      ctx.fillText('Pulsa Esc o P para continuar', WIDTH / 2, HEIGHT / 2 + 22);
+      ctx.fillText(
+        'Esc/P: continuar · R: reiniciar · Enter: niveles',
+        WIDTH / 2,
+        HEIGHT / 2 + 22
+      );
     });
   }
 
@@ -28,6 +34,19 @@ export class PauseScene extends Scene {
     if (keyboard.pausePressed) {
       keyboard.pausePressed = false;
       this.manager.pop();
+      return;
+    }
+
+    if (keyboard.restartPressed) {
+      keyboard.restartPressed = false;
+      this.onRestart();
+      this.manager.pop();
+      return;
+    }
+
+    if (keyboard.startPressed) {
+      keyboard.startPressed = false;
+      this.onSelectLevel();
     }
   }
 }
