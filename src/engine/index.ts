@@ -38,6 +38,14 @@ export { Patrol, type PatrolOptions } from './behaviors/patrol.js';
 export { applyGravity, jump, type VerticalBody } from './physics/gravity.js';
 export { aabb, type Rect } from './collisions/aabb.js';
 export {
+  normalizeColliderShape,
+  toWorldShape,
+  intersectsShapes,
+  type Point,
+  type ColliderShape,
+  type WorldShape,
+} from './collisions/shapes.js';
+export {
   resolveHorizontal,
   resolveVertical,
   clampToBounds,

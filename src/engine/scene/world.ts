@@ -13,6 +13,7 @@ import type { Engine } from '../core/engine.js';
 import { Camera2D } from '../render/camera.js';
 import { applyGravity } from '../physics/gravity.js';
 import { aabb, type Rect } from '../collisions/aabb.js';
+import { intersectsShapes, toWorldShape, type WorldShape } from '../collisions/shapes.js';
 import { resolveHorizontal, resolveVertical, clampToBounds } from '../collisions/resolve.js';
 import { Body2D } from '../behaviors/body2D.js';
 import { Collider } from '../behaviors/collider.js';
@@ -452,11 +453,17 @@ export class World {
   }
 
   private stepOverlaps(ctx: BehaviorContext): void {
-    const entries: Array<{ entity: Entity; collider: Collider }> = [];
+    const entries: Array<{ entity: Entity; collider: Collider; shape: WorldShape }> = [];
     for (const e of this.entities) {
       if (!e.active) continue;
       const col = e.getBehavior(Collider);
-      if (col) entries.push({ entity: e, collider: col });
+      if (col) {
+        entries.push({
+          entity: e,
+          collider: col,
+          shape: toWorldShape(e, col.shape),
+        });
+      }
     }
 
     for (let i = 0; i < entries.length; i++) {
@@ -471,7 +478,7 @@ export class World {
           a.collider.collidesWith.includes(b.collider.layer) ||
           b.collider.collidesWith.includes(a.collider.layer);
         if (!layersMatch) continue;
-        if (!aabb(a.entity, b.entity)) continue;
+        if (!intersectsShapes(a.shape, b.shape)) continue;
 
         for (const behavior of a.entity.behaviors.slice()) {
           if (!a.entity.active || this.paused) break;

@@ -52,7 +52,13 @@ export const PREFABS: Record<string, PrefabDef> = {
     tags: ['coin'],
     behaviors: [
       { type: 'shape', shape: 'circle', strokeColor: '#fff3b0', lineWidth: 3 },
-      { type: 'collider', layer: 'coin', collidesWith: ['player'], solid: false },
+      {
+        type: 'collider',
+        layer: 'coin',
+        collidesWith: ['player'],
+        solid: false,
+        shape: { type: 'circle' },
+      },
       { type: 'collectible' },
     ],
   },
