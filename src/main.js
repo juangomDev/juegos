@@ -22,6 +22,8 @@ function bootstrap() {
   // 2) Entrada del jugador y pila de pantallas
   const keyboard = createKeyboard();
   const sceneManager = new SceneManager();
+
+  // 3) Navegación entre pantallas: menú -> selector de niveles -> partida
   let highestUnlockedLevel = 0;
 
   function showMenu() {
@@ -66,8 +68,8 @@ function bootstrap() {
     );
   }
 
-  // 4) Pantalla inicial
-  sceneManager.push(new MenuScene({ onStart: showLevelSelect }));
+  // 4) Pantalla inicial (con la pila vacía, replace equivale a push)
+  showMenu();
 
   // 5) Bucle: actualizar escenas -> preparar frame -> dibujar capas
   startLoop({ renderer, sceneManager, keyboard });

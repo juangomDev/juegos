@@ -1,6 +1,7 @@
 ﻿// Responsabilidad: gestionar la pila de pantallas (escenas) del juego.
 // La última de la pila es la visible "de arriba"; las de abajo se conservan
 // intactas, así pausa o victoria no destruyen el estado de la partida.
+// Es genérico: no toca flags de entrada (cada escena consume los suyos).
 
 export class SceneManager {
   constructor() {
@@ -34,17 +35,20 @@ export class SceneManager {
     // solo ella se actualiza: las de abajo quedan congeladas.
     if (top.blocking) {
       top.update(keyboard, dt);
-      keyboard.leftPressed = false;
-      keyboard.rightPressed = false;
       return;
     }
 
-    // Si no bloquea, se actualizan todas de abajo arriba
-    for (const scene of this.stack) {
+    // Recorremos una copia de la pila ANTES de actualizar:
+    // si una escena hace push/pop/replace durante su update, la escena nueva
+    // NO recibe otro update en este mismo frame (evita consumir inputs ajenos).
+    const scenesToUpdate = this.stack.slice();
+    for (let i = 0; i < scenesToUpdate.length; i++) {
+      const scene = scenesToUpdate[i];
+      // Si la pila cambió (push/pop/replace), dejamos de actualizar las demás
+      if (this.stack[i] !== scene) break;
       scene.update(keyboard, dt);
+      if (this.stack[i] !== scene) break;
     }
-    keyboard.leftPressed = false;
-    keyboard.rightPressed = false;
   }
 
   draw(ctx) {

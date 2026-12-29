@@ -23,12 +23,13 @@ export function createLevel({ tile, cols, rows, templates, definition }) {
   // Mismo suelo, otra columna: cloneAt conserva w/h/color y la subclase
   const groundRight = groundLeft.cloneAt(rightCol * tile, groundRow * tile);
 
-  const [firstPlatformPosition, ...otherPlatformPositions] = definition.platforms;
-  const firstPlatform = createRect(
+  // Plantilla base en píxeles para replicar todas las plataformas con cloneAt
+  // (también funciona si definition.platforms está vacío).
+  const platformTemplate = createRect(
     Platform,
     templates.platform,
-    firstPlatformPosition.col,
-    groundRow - firstPlatformPosition.rowOffset,
+    0,
+    0,
     tile
   );
 
@@ -36,9 +37,8 @@ export function createLevel({ tile, cols, rows, templates, definition }) {
     platforms: [
       groundLeft,
       groundRight,
-      firstPlatform,
-      ...otherPlatformPositions.map((position) =>
-        firstPlatform.cloneAt(
+      ...definition.platforms.map((position) =>
+        platformTemplate.cloneAt(
           position.col * tile,
           (groundRow - position.rowOffset) * tile
         )

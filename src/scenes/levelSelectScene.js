@@ -15,6 +15,15 @@ export class LevelSelectScene extends Scene {
       this.levels.length - 1
     );
 
+    // Métricas compartidas por las capas de tarjetas y textos
+    const cardWidth = 460;
+    const cardHeight = 250;
+    const gap = 48;
+    const totalWidth = this.levels.length * cardWidth + (this.levels.length - 1) * gap;
+    const firstX = (WIDTH - totalWidth) / 2;
+    const cardY = 235;
+
+    // Capa 1: fondo y título
     this.addLayer((ctx) => {
       ctx.fillStyle = '#1a1a2e';
       ctx.fillRect(0, 0, WIDTH, HEIGHT);
@@ -23,14 +32,11 @@ export class LevelSelectScene extends Scene {
       ctx.textAlign = 'center';
       ctx.font = FONT.title;
       ctx.fillText('SELECCIONA NIVEL', WIDTH / 2, 150);
+    });
 
-      const cardWidth = 460;
-      const cardHeight = 250;
-      const gap = 48;
-      const totalWidth = this.levels.length * cardWidth + (this.levels.length - 1) * gap;
-      const firstX = (WIDTH - totalWidth) / 2;
-      const cardY = 235;
-
+    // Capa 2: tarjetas de cada nivel (caja, borde y estados)
+    this.addLayer((ctx) => {
+      ctx.textAlign = 'center';
       this.levels.forEach((level, index) => {
         const x = firstX + index * (cardWidth + gap);
         const unlocked = index <= this.highestUnlockedLevel;
@@ -54,8 +60,12 @@ export class LevelSelectScene extends Scene {
           cardY + 198
         );
       });
+    });
 
+    // Capa 3: instrucciones de abajo
+    this.addLayer((ctx) => {
       ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
       ctx.font = FONT.body;
       ctx.fillText(
         '← / → elegir · Enter jugar · Esc volver',
