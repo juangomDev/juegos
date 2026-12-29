@@ -530,3 +530,82 @@ test('Patrol y ShapeRenderer: patrulla oscila sin pasarse del rango y dibuja for
   world.draw(fake.ctx);
   assert.ok(fake.fills.length >= 1);
 });
+
+test('Colisión sólida cinemática (patrol): un sólido móvil no atraviesa un Body2D en reposo (velX=velY=0)', async () => {
+  const { World } = await import(engineUrl);
+  const { engine } = await setupEngine();
+  engine.prefabs.define('kinematicPatrol', {
+    w: 32,
+    h: 32,
+    color: '#6d597a',
+    behaviors: [
+      { type: 'collider', layer: 'wall', collidesWith: [], solid: true },
+      { type: 'patrol', speed: 120, range: 200 },
+    ],
+  });
+  engine.prefabs.define('floatingBody', {
+    w: 32,
+    h: 32,
+    color: '#4cc9f0',
+    behaviors: [
+      { type: 'body', gravityScale: 0, boundsEnabled: true },
+      { type: 'collider', layer: 'ship', collidesWith: ['wall'], solid: true },
+    ],
+  });
+
+  const world = new World(engine, { gravity: 0, bounds: { minX: 0, minY: 0, maxX: 800, maxY: 400 } });
+  const mover = world.spawn('kinematicPatrol', { x: 40, y: 100 });
+  const body = world.spawn('floatingBody', { x: 120, y: 100 });
+  const overlaps = (a, b) =>
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  let overlapFrames = 0;
+  for (let i = 0; i < 300; i++) {
+    world.update(1 / 60); // sin input: body se queda quieto (velX = velY = 0)
+    assert.equal(body.getBehaviorByType('body').velX, 0);
+    assert.equal(body.getBehaviorByType('body').velY, 0);
+    if (overlaps(mover, body)) overlapFrames++;
+  }
+  assert.equal(overlapFrames, 0, `solapamientos entre sólido móvil y cuerpo quieto: ${overlapFrames}`);
+});
+
+test('Colisión sólida cinemática (patrol): se bloquea contra cuerpo apoyado en muro estático sin atravesarlo', async () => {
+  const { World } = await import(engineUrl);
+  const { engine } = await setupEngine();
+  engine.prefabs.define('kinematicPatrol2', {
+    w: 32,
+    h: 32,
+    behaviors: [
+      { type: 'collider', layer: 'wall', collidesWith: [], solid: true },
+      { type: 'patrol', speed: 120, range: 200 },
+    ],
+  });
+  engine.prefabs.define('staticWall', {
+    w: 32,
+    h: 200,
+    behaviors: [{ type: 'collider', layer: 'wall', collidesWith: [], solid: true }],
+  });
+  engine.prefabs.define('floatingBody2', {
+    w: 32,
+    h: 32,
+    behaviors: [
+      { type: 'body', gravityScale: 0, boundsEnabled: true },
+      { type: 'collider', layer: 'ship', collidesWith: ['wall'], solid: true },
+    ],
+  });
+
+  const world = new World(engine, { gravity: 0, bounds: { minX: 0, minY: 0, maxX: 800, maxY: 400 } });
+  const mover = world.spawn('kinematicPatrol2', { x: 40, y: 100 });
+  // Body pegado a la pared estática en x=168 (body ocupa 136..168)
+  const wall = world.spawn('staticWall', { x: 168, y: 50 });
+  const body = world.spawn('floatingBody2', { x: 136, y: 100 });
+  const overlaps = (a, b) =>
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  for (let i = 0; i < 300; i++) {
+    world.update(1 / 60);
+    assert.equal(overlaps(body, wall), false, `frame ${i}: body penetra el muro estático`);
+    assert.equal(overlaps(mover, body), false, `frame ${i}: mover solapa al body comprimido`);
+  }
+  assert.ok(mover.x + mover.w <= body.x + 1e-6, 'el sólido móvil queda a la izquierda del cuerpo, nunca detrás');
+});

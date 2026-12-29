@@ -79,6 +79,38 @@ test('zero-g: arranca headless con gravedad 0, mundo 2400x1600 > viewport y Leve
   assert.equal(player.y, y0, 'el jugador flota sin caer en gravedad 0');
 });
 
+test('zero-g: asteroides en patrulla no atraviesan la nave aunque el jugador esté quieto', async () => {
+  const { game, step } = await makeGame();
+  const scene = game.engine.scenes.current;
+  const world = scene.world;
+  const ship = scene.player;
+  const asteroids = world
+    .findByTag('wall')
+    .filter((e) => e.getBehaviorByType('patrol') !== undefined);
+  assert.ok(asteroids.length >= 1, 'el nivel tiene obstáculos en patrulla');
+
+  const overlaps = (a, b) =>
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  for (const ast of asteroids) {
+    // Colocamos la nave quieta dentro de la ruta horizontal del asteroide, sin pulsar teclas
+    ship.x = ast.spawnX + 60;
+    ship.y = ast.y + (ast.h - ship.h) / 2;
+    ship.getBehaviorByType('body').setVelocity(0, 0);
+
+    let overlapFrames = 0;
+    for (let f = 0; f < 300; f++) {
+      step(1);
+      if (overlaps(ship, ast)) overlapFrames++;
+    }
+    assert.equal(
+      overlapFrames,
+      0,
+      `el asteroide (spawnX=${ast.spawnX}) solapó a la nave quieta en ${overlapFrames}/300 frames`
+    );
+  }
+});
+
 test('zero-g: behavior topDown se mueve en las 4 direcciones (y diagonales) y colisiona con sólidos', async () => {
   const { game, step } = await makeGame();
   const scene = game.engine.scenes.current;

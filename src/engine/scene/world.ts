@@ -180,6 +180,13 @@ export class World {
 
     this.isUpdating = true;
 
+    // Posiciones al inicio del tick de los sólidos para detectar movimiento cinemático (p. ej. Patrol)
+    const solidStartPositions = new Map<Entity, { x: number; y: number }>();
+    for (const e of this.entities) {
+      const col = e.getBehavior(Collider);
+      if (col && col.solid) solidStartPositions.set(e, { x: e.x, y: e.y });
+    }
+
     // 1) FASE DE COMPORTAMIENTOS (behaviors en orden de priority)
     for (const entity of this.entities.slice()) {
       if (!entity.active) continue;
@@ -193,6 +200,7 @@ export class World {
     // 2) FASE DE FÍSICA SÓLIDA (gravedad -> integrar X/resolver -> integrar Y/resolver -> bounds)
     if (!this.paused) {
       this.stepPhysics(dt);
+      this.stepDepenetration(solidStartPositions);
     }
 
     // 3) FASE DE SOLAPAMIENTOS / TRIGGERS (pares únicos i < j, capas compatibles)
@@ -271,6 +279,175 @@ export class World {
       body.velX = mover.velX;
       body.velY = mover.velY;
       body.onGround = landedOnGround;
+    }
+  }
+
+  // Separación residual de sólidos que la integración por velocidad no cubre:
+  // - Sólidos cinemáticos sin Body2D (p. ej. behaviors que mueven entity.x como Patrol).
+  // - Cuerpos en reposo con velX = velY = 0 alcanzados por un sólido móvil.
+  // Garantiza que dos colliders sólidos compatibles nunca queden solapados al final de física.
+  private stepDepenetration(startPositions: Map<Entity, { x: number; y: number }>): void {
+    interface SolidEntry {
+      entity: Entity;
+      collider: Collider;
+      body: Body2D | undefined;
+    }
+
+    const solids: SolidEntry[] = [];
+    for (const e of this.entities) {
+      if (!e.active) continue;
+      const col = e.getBehavior(Collider);
+      if (col && col.solid) {
+        solids.push({ entity: e, collider: col, body: e.getBehavior(Body2D) });
+      }
+    }
+
+    const overlapOf = (a: Entity, b: Entity): { ox: number; oy: number } | null => {
+      const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ox <= 0 || oy <= 0) return null;
+      return { ox, oy };
+    };
+
+    // Empuja (entity) fuera del rectángulo (target) por el eje/dirección indicados.
+    const pushOut = (
+      entity: Entity,
+      target: Entity,
+      axis: 'x' | 'y',
+      dir: -1 | 1
+    ): void => {
+      if (axis === 'x') {
+        entity.x = dir < 0 ? target.x - entity.w : target.x + target.w;
+      } else {
+        entity.y = dir < 0 ? target.y - entity.h : target.y + target.h;
+      }
+    };
+
+    // Mantiene a un Body2D fuera de los demás sólidos y dentro de world.bounds.
+    const confineBody = (mover: SolidEntry): void => {
+      const { entity, collider, body } = mover;
+      if (!body) return;
+      for (let pass = 0; pass < 2; pass++) {
+        for (const other of solids) {
+          if (!other.entity.active || other.entity === entity) continue;
+          if (!collider.collidesWith.includes(other.collider.layer)) continue;
+          const ov = overlapOf(entity, other.entity);
+          if (!ov) continue;
+          if (ov.ox <= ov.oy) {
+            const dir: -1 | 1 =
+              entity.x + entity.w / 2 < other.entity.x + other.entity.w / 2 ? -1 : 1;
+            pushOut(entity, other.entity, 'x', dir);
+            if ((dir < 0 && body.velX > 0) || (dir > 0 && body.velX < 0)) body.velX = 0;
+          } else {
+            const dir: -1 | 1 =
+              entity.y + entity.h / 2 < other.entity.y + other.entity.h / 2 ? -1 : 1;
+            pushOut(entity, other.entity, 'y', dir);
+            if ((dir < 0 && body.velY > 0) || (dir > 0 && body.velY < 0)) body.velY = 0;
+            if (dir < 0) body.onGround = true;
+          }
+        }
+
+        if (body.boundsEnabled && this.bounds) {
+          const rect = {
+            x: entity.x,
+            y: entity.y,
+            w: entity.w,
+            h: entity.h,
+            velX: body.velX,
+            velY: body.velY,
+          };
+          const res = clampToBounds(rect, this.bounds);
+          entity.x = rect.x;
+          entity.y = rect.y;
+          body.velX = rect.velX;
+          body.velY = rect.velY;
+          if (res.onGround) body.onGround = true;
+        }
+      }
+    };
+
+    // A) Separar los cuerpos con Body2D respecto a los sólidos compatibles.
+    for (let iter = 0; iter < 2; iter++) {
+      for (const mover of solids) {
+        if (!mover.entity.active || !mover.body) continue;
+        for (const other of solids) {
+          if (!other.entity.active || other.entity === mover.entity) continue;
+          if (!mover.collider.collidesWith.includes(other.collider.layer)) continue;
+          const ov = overlapOf(mover.entity, other.entity);
+          if (!ov) continue;
+
+          const prev = startPositions.get(other.entity);
+          const dx = prev ? other.entity.x - prev.x : 0;
+          const dy = prev ? other.entity.y - prev.y : 0;
+
+          if (!other.body && (dx !== 0 || dy !== 0)) {
+            // El sólido cinemático avanzó este tick: apartamos al cuerpo en la dirección de avance.
+            if (Math.abs(dx) >= Math.abs(dy) && dx !== 0) {
+              const dir: -1 | 1 = dx > 0 ? 1 : -1;
+              pushOut(mover.entity, other.entity, 'x', dir);
+              if ((dir < 0 && mover.body.velX > 0) || (dir > 0 && mover.body.velX < 0)) {
+                mover.body.velX = 0;
+              }
+            } else if (dy !== 0) {
+              const dir: -1 | 1 = dy > 0 ? 1 : -1;
+              pushOut(mover.entity, other.entity, 'y', dir);
+              if ((dir < 0 && mover.body.velY > 0) || (dir > 0 && mover.body.velY < 0)) {
+                mover.body.velY = 0;
+              }
+              if (dir < 0) mover.body.onGround = true;
+            }
+          } else if (ov.ox <= ov.oy) {
+            const dir: -1 | 1 =
+              mover.entity.x + mover.entity.w / 2 < other.entity.x + other.entity.w / 2 ? -1 : 1;
+            pushOut(mover.entity, other.entity, 'x', dir);
+            if ((dir < 0 && mover.body.velX > 0) || (dir > 0 && mover.body.velX < 0)) {
+              mover.body.velX = 0;
+            }
+          } else {
+            const dir: -1 | 1 =
+              mover.entity.y + mover.entity.h / 2 < other.entity.y + other.entity.h / 2 ? -1 : 1;
+            pushOut(mover.entity, other.entity, 'y', dir);
+            if ((dir < 0 && mover.body.velY > 0) || (dir > 0 && mover.body.velY < 0)) {
+              mover.body.velY = 0;
+            }
+            if (dir < 0) mover.body.onGround = true;
+          }
+
+          confineBody(mover);
+        }
+      }
+    }
+
+    // B) Respaldo: si un sólido cinemático sigue solapando a un cuerpo con Body2D (p. ej.
+    // porque el cuerpo está comprimido contra un muro o límite del mundo), el sólido
+    // cinemático retrocede hasta dejar de solaparlo. Así nunca lo atraviesa.
+    for (const kin of solids) {
+      if (!kin.entity.active || kin.body) continue;
+      for (let pass = 0; pass < 3; pass++) {
+        let resolvedAny = false;
+        for (const mover of solids) {
+          if (!mover.entity.active || !mover.body || mover.entity === kin.entity) continue;
+          if (!mover.collider.collidesWith.includes(kin.collider.layer)) continue;
+          const ov = overlapOf(kin.entity, mover.entity);
+          if (!ov) continue;
+
+          const prev = startPositions.get(kin.entity);
+          const dx = prev ? kin.entity.x - prev.x : 0;
+          if (dx !== 0) {
+            kin.entity.x = dx > 0 ? mover.entity.x - kin.entity.w : mover.entity.x + mover.entity.w;
+          } else if (ov.ox <= ov.oy) {
+            const dir: -1 | 1 =
+              kin.entity.x + kin.entity.w / 2 < mover.entity.x + mover.entity.w / 2 ? -1 : 1;
+            pushOut(kin.entity, mover.entity, 'x', dir);
+          } else {
+            const dir: -1 | 1 =
+              kin.entity.y + kin.entity.h / 2 < mover.entity.y + mover.entity.h / 2 ? -1 : 1;
+            pushOut(kin.entity, mover.entity, 'y', dir);
+          }
+          resolvedAny = true;
+        }
+        if (!resolvedAny) break;
+      }
     }
   }
 
