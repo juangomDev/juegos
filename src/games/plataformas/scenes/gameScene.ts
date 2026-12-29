@@ -158,7 +158,7 @@ export class GameScene extends Scene {
     resolveHorizontal(this.player, this.level.platforms);
 
     this.player.updateVertical(dt);
-    resolveVertical(this.player, this.level.platforms);
+    this.player.onGround = resolveVertical(this.player, this.level.platforms).onGround;
 
     clampToScreen(this.player, viewportW);
 

@@ -1,0 +1,345 @@
+// World: contenedor de entidades de un nivel y dueño de su simulación 2D.
+// - Gravedad configurable por nivel (incluido 0 para juegos sin gravedad).
+// - Colisiones sólidas y triggers por capas (Collider: layer / collidesWith / solid).
+// - spawn/destroy diferidos durante update (colas seguras, nunca salta entidades).
+// - Carga niveles desde LevelData (100% JSON puro).
+// - No sabe nada de monedas, vidas, puertas ni menús: eso vive en behaviors del juego.
+
+import { Entity } from './entity.js';
+import type { BehaviorContext } from './behavior.js';
+import type { InstanceSpec, LevelData, PrefabDef } from './levelTypes.js';
+import { EventBus } from '../core/events.js';
+import type { Engine } from '../core/engine.js';
+import { Camera2D } from '../render/camera.js';
+import { applyGravity } from '../physics/gravity.js';
+import { aabb, type Rect } from '../collisions/aabb.js';
+import { resolveHorizontal, resolveVertical, clampToBounds } from '../collisions/resolve.js';
+import { Body2D } from '../behaviors/body2D.js';
+import { Collider } from '../behaviors/collider.js';
+
+export interface WorldOptions {
+  gravity?: number;
+  tileSize?: number;
+  bounds?: LevelData['bounds'];
+}
+
+type SpawnOverrides = Partial<Omit<InstanceSpec, 'prefab'>>;
+
+export class World {
+  readonly engine: Engine;
+  readonly events = new EventBus();
+  readonly camera: Camera2D;
+  entities: Entity[] = [];
+  gravity: number;
+  tileSize: number;
+  bounds?: LevelData['bounds'];
+  paused = false;
+
+  private readonly defaultGravity: number;
+  private readonly defaultTileSize: number;
+  private readonly defaultBounds?: LevelData['bounds'];
+  private readonly defaultCameraBounds?: LevelData['cameraBounds'];
+  private readonly pendingAdd: Entity[] = [];
+  private readonly pendingRemove = new Set<Entity>();
+  private isUpdating = false;
+
+  constructor(engine: Engine, options: WorldOptions = {}) {
+    this.engine = engine;
+    this.defaultGravity = options.gravity ?? engine.gravity;
+    this.defaultTileSize = options.tileSize ?? 32;
+    this.defaultBounds = options.bounds;
+    this.defaultCameraBounds = undefined;
+
+    this.gravity = this.defaultGravity;
+    this.tileSize = this.defaultTileSize;
+    this.bounds = this.defaultBounds;
+    this.camera = new Camera2D({
+      viewportWidth: engine.viewportWidth,
+      viewportHeight: engine.viewportHeight,
+    });
+  }
+
+  findByTag(tag: string): Entity[] {
+    return this.entities.filter((e) => e.active && e.tags.has(tag));
+  }
+
+  // Crea una entidad a partir de un PrefabDef + overrides de instancia.
+  spawn(prefabName: string, overrides: SpawnOverrides = {}): Entity {
+    const def: PrefabDef = this.engine.prefabs.get(prefabName);
+    const tile = this.tileSize;
+
+    const w =
+      overrides.w ??
+      (overrides.wTiles !== undefined ? overrides.wTiles * tile : undefined) ??
+      def.w ??
+      (def.wTiles !== undefined ? def.wTiles * tile : undefined) ??
+      32;
+    const h =
+      overrides.h ??
+      (overrides.hTiles !== undefined ? overrides.hTiles * tile : undefined) ??
+      def.h ??
+      (def.hTiles !== undefined ? def.hTiles * tile : undefined) ??
+      32;
+    const x = overrides.x ?? (overrides.col !== undefined ? overrides.col * tile : 0);
+    const y = overrides.y ?? (overrides.row !== undefined ? overrides.row * tile : 0);
+
+    const entity = new Entity({
+      x,
+      y,
+      w,
+      h,
+      color: overrides.color ?? def.color,
+      zIndex: overrides.zIndex ?? def.zIndex ?? 0,
+      tags: [...(def.tags ?? []), ...(overrides.tags ?? [])],
+    });
+    entity.spawnX = x;
+    entity.spawnY = y;
+
+    for (const spec of def.behaviors) {
+      const override = overrides.behaviorOverrides?.[spec.type];
+      const merged = override ? { ...spec, ...override, type: spec.type } : spec;
+      const behavior = this.engine.behaviors.create(merged);
+      // entity.world aún es undefined: addBehavior NO llama onAttach todavía
+      entity.addBehavior(behavior);
+    }
+
+    return this.addEntity(entity);
+  }
+
+  // Añade una Entity ya construida al mundo y adjunta sus behaviors.
+  addEntity(entity: Entity): Entity {
+    entity.world = this;
+    for (const behavior of entity.behaviors) {
+      behavior.onAttach?.(entity, this);
+    }
+    if (this.isUpdating) {
+      this.pendingAdd.push(entity);
+    } else {
+      this.entities.push(entity);
+    }
+    return entity;
+  }
+
+  // Marca la entidad como inactiva ENSEGUIDA (deja de dibujarse y de colisionar ya)
+  // y la saca del array al final de la fase (o enseguida si no estamos en update).
+  destroy(entity: Entity): void {
+    if (!entity.active) return;
+    entity.active = false;
+    if (this.isUpdating) {
+      this.pendingRemove.add(entity);
+    } else {
+      this.entities = this.entities.filter((e) => e !== entity);
+      entity.world = undefined;
+    }
+  }
+
+  clear(): void {
+    for (const entity of this.entities) {
+      entity.active = false;
+      entity.world = undefined;
+    }
+    for (const entity of this.pendingAdd) {
+      entity.active = false;
+      entity.world = undefined;
+    }
+    this.entities = [];
+    this.pendingAdd.length = 0;
+    this.pendingRemove.clear();
+    this.isUpdating = false;
+    this.paused = false;
+    this.camera.stopFollow();
+    this.camera.x = 0;
+    this.camera.y = 0;
+  }
+
+  loadLevel(levelData: LevelData): void {
+    this.clear();
+    this.gravity = levelData.gravity ?? this.defaultGravity;
+    this.tileSize = levelData.tileSize ?? this.defaultTileSize;
+    this.bounds = levelData.bounds ?? this.defaultBounds;
+    this.camera.bounds = levelData.cameraBounds ?? this.defaultCameraBounds;
+    this.camera.update();
+
+    for (const instance of levelData.instances) {
+      this.spawn(instance.prefab, instance);
+    }
+  }
+
+  update(dt: number): void {
+    if (this.paused) return;
+
+    // Incorporamos posibles altas diferidas previas (por seguridad)
+    this.flushQueues();
+
+    const ctx: BehaviorContext = {
+      dt,
+      world: this,
+      input: this.engine.input,
+      events: this.events,
+    };
+
+    this.isUpdating = true;
+
+    // 1) FASE DE COMPORTAMIENTOS (behaviors en orden de priority)
+    for (const entity of this.entities.slice()) {
+      if (!entity.active) continue;
+      for (const behavior of entity.behaviors.slice()) {
+        if (this.paused || !entity.active) break;
+        behavior.onUpdate?.(entity, ctx);
+      }
+      if (this.paused) break;
+    }
+
+    // 2) FASE DE FÍSICA SÓLIDA (gravedad -> integrar X/resolver -> integrar Y/resolver -> bounds)
+    if (!this.paused) {
+      this.stepPhysics(dt);
+    }
+
+    // 3) FASE DE SOLAPAMIENTOS / TRIGGERS (pares únicos i < j, capas compatibles)
+    if (!this.paused) {
+      this.stepOverlaps(ctx);
+    }
+
+    // 4) FASE DE LIMPIEZA (colas diferidas + cámara)
+    this.flushQueues();
+    this.isUpdating = false;
+    if (!this.paused) {
+      this.camera.update();
+    }
+  }
+
+  private stepPhysics(dt: number): void {
+    // Precalcular rectángulos sólidos una vez por tick
+    const solidEntries: Array<{ entity: Entity; collider: Collider }> = [];
+    for (const e of this.entities) {
+      if (!e.active) continue;
+      const col = e.getBehavior(Collider);
+      if (col && col.solid) solidEntries.push({ entity: e, collider: col });
+    }
+
+    for (const entity of this.entities) {
+      if (!entity.active) continue;
+      const body = entity.getBehavior(Body2D);
+      if (!body) continue;
+      const col = entity.getBehavior(Collider);
+
+      // Filtramos sólidos contra los que esta entidad colisiona (capas)
+      const solidRects: Rect[] = [];
+      if (col) {
+        for (const s of solidEntries) {
+          if (s.entity === entity) continue;
+          if (col.collidesWith.includes(s.collider.layer)) {
+            solidRects.push(s.entity);
+          }
+        }
+      }
+
+      const mover = {
+        x: entity.x,
+        y: entity.y,
+        w: entity.w,
+        h: entity.h,
+        velX: body.velX,
+        velY: body.velY,
+      };
+
+      // Gravedad (salvo si saltó este frame: el impulso ya fijó velY exacta)
+      if (!body.consumeJumpFlag()) {
+        applyGravity(mover, this.gravity * body.gravityScale, dt);
+      }
+      if (body.maxFallSpeed !== undefined && mover.velY > body.maxFallSpeed) {
+        mover.velY = body.maxFallSpeed;
+      }
+
+      mover.x += mover.velX * dt;
+      if (col) resolveHorizontal(mover, solidRects);
+
+      mover.y += mover.velY * dt;
+      let landedOnGround = false;
+      if (col) {
+        const res = resolveVertical(mover, solidRects);
+        landedOnGround = res.onGround;
+      }
+
+      if (body.boundsEnabled && this.bounds) {
+        const b = clampToBounds(mover, this.bounds);
+        if (b.onGround) landedOnGround = true;
+      }
+
+      entity.x = mover.x;
+      entity.y = mover.y;
+      body.velX = mover.velX;
+      body.velY = mover.velY;
+      body.onGround = landedOnGround;
+    }
+  }
+
+  private stepOverlaps(ctx: BehaviorContext): void {
+    const entries: Array<{ entity: Entity; collider: Collider }> = [];
+    for (const e of this.entities) {
+      if (!e.active) continue;
+      const col = e.getBehavior(Collider);
+      if (col) entries.push({ entity: e, collider: col });
+    }
+
+    for (let i = 0; i < entries.length; i++) {
+      const a = entries[i];
+      if (!a.entity.active) continue;
+      for (let j = i + 1; j < entries.length; j++) {
+        const b = entries[j];
+        if (!a.entity.active) break;
+        if (!b.entity.active) continue;
+
+        const layersMatch =
+          a.collider.collidesWith.includes(b.collider.layer) ||
+          b.collider.collidesWith.includes(a.collider.layer);
+        if (!layersMatch) continue;
+        if (!aabb(a.entity, b.entity)) continue;
+
+        for (const behavior of a.entity.behaviors.slice()) {
+          if (!a.entity.active || this.paused) break;
+          behavior.onOverlap?.(a.entity, b.entity, ctx);
+        }
+        if (b.entity.active && !this.paused) {
+          for (const behavior of b.entity.behaviors.slice()) {
+            if (!b.entity.active || this.paused) break;
+            behavior.onOverlap?.(b.entity, a.entity, ctx);
+          }
+        }
+      }
+    }
+  }
+
+  private flushQueues(): void {
+    if (this.pendingRemove.size > 0) {
+      this.entities = this.entities.filter(
+        (e) => e.active && !this.pendingRemove.has(e)
+      );
+      for (const e of this.pendingRemove) e.world = undefined;
+      this.pendingRemove.clear();
+    } else {
+      this.entities = this.entities.filter((e) => e.active);
+    }
+
+    if (this.pendingAdd.length > 0) {
+      for (const e of this.pendingAdd) {
+        if (e.active && !this.entities.includes(e)) this.entities.push(e);
+      }
+      this.pendingAdd.length = 0;
+    }
+  }
+
+  draw(ctx: CanvasRenderingContext2D): void {
+    const drawable = this.entities
+      .filter((e) => e.active)
+      .slice()
+      .sort((a, b) => a.zIndex - b.zIndex || a.id - b.id);
+
+    for (const entity of drawable) {
+      if (!entity.active) continue;
+      for (const behavior of entity.behaviors) {
+        behavior.onDraw?.(entity, ctx);
+      }
+    }
+  }
+}

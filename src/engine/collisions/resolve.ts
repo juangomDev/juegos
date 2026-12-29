@@ -1,64 +1,100 @@
-// Responsabilidad: resolver colisiones (separar al jugador de los sólidos).
-// Se resuelve por ejes: primero X, luego Y.
-// El jugador YA se movió en ese eje; aquí solo corregimos si quedó solapado.
+// Responsabilidad: resolver colisiones sólidas (separar cuerpos en movimiento de rectángulos).
+// Funciones PURAS sobre { x, y, w, h, velX, velY }: no conocen entidades, behaviors ni CONFIG.
+// Se resuelve por ejes: primero X, luego Y. La entidad YA se movió en ese eje.
 
 import { aabb, type Rect } from './aabb.js';
 
-export interface MovingBody extends Rect {
+export interface Mover extends Rect {
   velX: number;
   velY: number;
+}
+
+// Compatibilidad con tipos antiguos que llevaban onGround en el cuerpo
+export interface MovingBody extends Mover {
   onGround: boolean;
 }
 
-export function resolveHorizontal(player: MovingBody, platforms: Rect[]): void {
-  for (const platform of platforms) {
-    if (!aabb(player, platform)) continue;
-
-    // El lado del que venimos lo dice la velocidad:
-    // si íbamos hacia la derecha, el choque es contra el borde izquierdo de la plataforma.
-    if (player.velX > 0) {
-      player.x = platform.x - player.w;
-    } else if (player.velX < 0) {
-      player.x = platform.x + platform.w;
-    }
-    player.velX = 0; // nos detenemos contra la pared
-  }
+export interface VerticalResolveResult {
+  onGround: boolean;
+  hitCeiling: boolean;
 }
 
-export function resolveVertical(player: MovingBody, platforms: Rect[]): void {
-  for (const platform of platforms) {
-    if (!aabb(player, platform)) continue;
+export interface BoundsLike {
+  minX?: number;
+  maxX?: number;
+  minY?: number;
+  maxY?: number;
+}
 
-    if (player.velY > 0) {
-      // Cayendo: apoyar encima de la plataforma
-      player.y = platform.y - player.h;
-      player.velY = 0;
-      player.onGround = true;
-    } else if (player.velY < 0) {
-      // Subiendo: golpear el techo de la plataforma
-      player.y = platform.y + platform.h;
-      player.velY = 0;
+export function resolveHorizontal(body: Mover, solids: readonly Rect[]): boolean {
+  let hit = false;
+  for (const solid of solids) {
+    if (!aabb(body, solid)) continue;
+
+    // El lado del que venimos lo dice la velocidad.
+    if (body.velX > 0) {
+      body.x = solid.x - body.w;
+    } else if (body.velX < 0) {
+      body.x = solid.x + solid.w;
+    } else {
+      continue; // sin velocidad horizontal no se corrige en X
+    }
+    body.velX = 0;
+    hit = true;
+  }
+  return hit;
+}
+
+export function resolveVertical(
+  body: Mover,
+  solids: readonly Rect[]
+): VerticalResolveResult {
+  let onGround = false;
+  let hitCeiling = false;
+
+  for (const solid of solids) {
+    if (!aabb(body, solid)) continue;
+
+    if (body.velY > 0) {
+      body.y = solid.y - body.h;
+      body.velY = 0;
+      onGround = true;
+    } else if (body.velY < 0) {
+      body.y = solid.y + solid.h;
+      body.velY = 0;
+      hitCeiling = true;
     }
   }
+
+  return { onGround, hitCeiling };
+}
+
+export function clampToBounds(body: Mover, bounds: BoundsLike): { onGround: boolean } {
+  let onGround = false;
+
+  if (bounds.minX !== undefined && body.x < bounds.minX) {
+    body.x = bounds.minX;
+    if (body.velX < 0) body.velX = 0;
+  }
+  if (bounds.maxX !== undefined && body.x + body.w > bounds.maxX) {
+    body.x = bounds.maxX - body.w;
+    if (body.velX > 0) body.velX = 0;
+  }
+  if (bounds.minY !== undefined && body.y < bounds.minY) {
+    body.y = bounds.minY;
+    if (body.velY < 0) body.velY = 0;
+  }
+  if (bounds.maxY !== undefined && body.y + body.h > bounds.maxY) {
+    body.y = bounds.maxY - body.h;
+    if (body.velY > 0) {
+      body.velY = 0;
+      onGround = true;
+    }
+  }
+
+  return { onGround };
 }
 
 export function clampToScreen(body: MovingBody, width: number): void {
-  // Recibe los límites como números: no necesita conocer la forma de CONFIG.
-  // "clamp" = acotar un valor entre un mínimo y un máximo.
-  if (body.x < 0) {
-    body.x = 0;
-    body.velX = 0;
-  }
-  if (body.x + body.w > width) {
-    body.x = width - body.w;
-    body.velX = 0;
-  }
-
-  // Límite superior opcional (por arriba no queremos salir de la pantalla)
-  if (body.y < 0) {
-    body.y = 0;
-    if (body.velY < 0) body.velY = 0;
-  }
-  // Nota: NO acotamos por abajo. Caerse de la pantalla será la condición
-  // de reinicio.
+  clampToBounds(body, { minX: 0, maxX: width, minY: 0 });
 }

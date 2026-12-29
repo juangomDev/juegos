@@ -24,10 +24,10 @@ test('Física y colisiones puras del motor siguen funcionando desde dist/engine'
   assert.equal(body.onGround, false);
 
   const falling = { x: 0, y: 75, w: 32, h: 32, velX: 0, velY: 100, onGround: false };
-  resolveVertical(falling, [{ x: 0, y: 100, w: 200, h: 32 }]);
+  const result = resolveVertical(falling, [{ x: 0, y: 100, w: 200, h: 32 }]);
   assert.equal(falling.y, 68);
   assert.equal(falling.velY, 0);
-  assert.equal(falling.onGround, true);
+  assert.equal(result.onGround, true);
 });
 
 test('Nivel con platforms: [] crea suelo izquierdo y derecho sin romperse', async () => {
