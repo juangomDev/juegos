@@ -2,9 +2,15 @@
 // Se resuelve por ejes: primero X, luego Y.
 // El jugador YA se movió en ese eje; aquí solo corregimos si quedó solapado.
 
-import { aabb } from './aabb.js';
+import { aabb, type Rect } from './aabb.js';
 
-export function resolveHorizontal(player, platforms) {
+export interface MovingBody extends Rect {
+  velX: number;
+  velY: number;
+  onGround: boolean;
+}
+
+export function resolveHorizontal(player: MovingBody, platforms: Rect[]): void {
   for (const platform of platforms) {
     if (!aabb(player, platform)) continue;
 
@@ -19,7 +25,7 @@ export function resolveHorizontal(player, platforms) {
   }
 }
 
-export function resolveVertical(player, platforms) {
+export function resolveVertical(player: MovingBody, platforms: Rect[]): void {
   for (const platform of platforms) {
     if (!aabb(player, platform)) continue;
 
@@ -36,7 +42,7 @@ export function resolveVertical(player, platforms) {
   }
 }
 
-export function clampToScreen(body, width) {
+export function clampToScreen(body: MovingBody, width: number): void {
   // Recibe los límites como números: no necesita conocer la forma de CONFIG.
   // "clamp" = acotar un valor entre un mínimo y un máximo.
   if (body.x < 0) {
@@ -54,5 +60,5 @@ export function clampToScreen(body, width) {
     if (body.velY < 0) body.velY = 0;
   }
   // Nota: NO acotamos por abajo. Caerse de la pantalla será la condición
-  // de reinicio en la Fase 6.
+  // de reinicio.
 }

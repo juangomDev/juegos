@@ -1,15 +1,36 @@
 ﻿// Responsabilidad: definir el nivel usando las clases de entities/.
 // Las posiciones se expresan en CELDAS (col, row) y las plantillas en TILES;
-// entityFactory.js hace la única conversión a píxeles del mundo lógico.
+// entityFactory.ts hace la única conversión a píxeles del mundo lógico.
 // Recibe solo los datos del mundo que usa: { tile, cols, rows, templates }.
 
 import { Platform } from '../entities/platform.js';
 import { Ground } from '../entities/ground.js';
 import { Goal } from '../entities/goal.js';
 import { Coin } from '../entities/coin.js';
-import { createRect } from './entityFactory.js';
+import type { GameObject } from '../entities/gameObject.js';
+import { createRect, type Template } from './entityFactory.js';
+import type { LevelDefinition } from './levelData.js';
 
-export function createLevel({ tile, cols, rows, templates, definition }) {
+export interface Level {
+  platforms: GameObject[];
+  collectibles: Coin[];
+  goal: Goal;
+}
+
+export interface LevelOptions {
+  tile: number;
+  cols: number;
+  rows: number;
+  templates: {
+    ground: Template;
+    platform: Template;
+    coin: Template;
+    goal: Template;
+  };
+  definition: LevelDefinition;
+}
+
+export function createLevel({ tile, cols, rows, templates, definition }: LevelOptions): Level {
   const groundRow = rows - 1; // última fila = suelo
 
   // Suelo con un hueco en el medio para poder caerse y probar el reinicio
@@ -63,7 +84,7 @@ export function createLevel({ tile, cols, rows, templates, definition }) {
   };
 }
 
-export function drawLevel(ctx, level) {
+export function drawLevel(ctx: CanvasRenderingContext2D, level: Level): void {
   // Cada objeto sabe dibujarse a sí mismo (heredado de GameObject)
   for (const platform of level.platforms) {
     platform.draw(ctx);

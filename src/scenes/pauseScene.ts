@@ -3,9 +3,23 @@
 
 import { WIDTH, HEIGHT, FONT } from '../config.js';
 import { Scene } from './scene.js';
+import type { KeyboardState } from '../input/keyboard.js';
+import type { SceneManager } from '../core/sceneManager.js';
 
 export class PauseScene extends Scene {
-  constructor({ manager, onRestart, onSelectLevel }) {
+  manager: SceneManager;
+  onRestart: () => void;
+  onSelectLevel: () => void;
+
+  constructor({
+    manager,
+    onRestart,
+    onSelectLevel,
+  }: {
+    manager: SceneManager;
+    onRestart: () => void;
+    onSelectLevel: () => void;
+  }) {
     super({ blocking: true });
     this.manager = manager;
     this.onRestart = onRestart;
@@ -30,7 +44,7 @@ export class PauseScene extends Scene {
     });
   }
 
-  update(keyboard) {
+  update(keyboard: KeyboardState): void {
     if (keyboard.pausePressed) {
       keyboard.pausePressed = false;
       this.manager.pop();

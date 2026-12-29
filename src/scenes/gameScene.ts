@@ -1,15 +1,15 @@
 ﻿// Responsabilidad: la escena jugable (composición: nivel + física + colisiones + reglas).
-// Importa las piezas concretas de config.js y pasa a cada sistema SOLO lo que necesita.
+// Importa las piezas concretas de config.ts y pasa a cada sistema SOLO lo que necesita.
 
 import {
   TILE, COLS, ROWS, WIDTH, HEIGHT, GAME, FONT,
   PHYSICS, PLAYER, TEMPLATES,
 } from '../config.js';
 import { Scene } from './scene.js';
-import { createLevel, drawLevel } from '../world/level.js';
+import { createLevel, drawLevel, type Level } from '../world/level.js';
 import { createRect } from '../world/entityFactory.js';
 import { Player as PlayerEntity } from '../entities/player.js';
-import { createInitialState, loseLife, resetGame } from '../core/state.js';
+import { createInitialState, loseLife, resetGame, type GameState } from '../core/state.js';
 import { applyGravity, jump } from '../physics/gravity.js';
 import {
   resolveHorizontal,
@@ -20,15 +20,35 @@ import { aabb } from '../collisions/aabb.js';
 import { PauseScene } from './pauseScene.js';
 import { WinScene } from './winScene.js';
 import { GameOverScene } from './gameOverScene.js';
+import type { SceneManager } from '../core/sceneManager.js';
+import type { KeyboardState } from '../input/keyboard.js';
+import type { LevelDefinition } from '../world/levelData.js';
+
+export interface GameSceneOptions {
+  manager: SceneManager;
+  levelDefinition: LevelDefinition;
+  onLevelComplete?: () => void;
+  onNextLevel?: (() => void) | null;
+  onSelectLevel?: () => void;
+}
 
 export class GameScene extends Scene {
+  manager: SceneManager;
+  levelDefinition: LevelDefinition;
+  onLevelComplete: () => void;
+  onNextLevel: (() => void) | null;
+  onSelectLevel: () => void;
+  level: Level;
+  player: PlayerEntity;
+  state: GameState;
+
   constructor({
     manager,
     levelDefinition,
     onLevelComplete = () => {},
     onNextLevel = null,
     onSelectLevel = () => {},
-  }) {
+  }: GameSceneOptions) {
     super();
     this.manager = manager;
     this.levelDefinition = levelDefinition;
@@ -81,7 +101,7 @@ export class GameScene extends Scene {
     });
   }
 
-  reset() {
+  reset(): void {
     resetGame(
       this.state,
       this.player,
@@ -90,7 +110,7 @@ export class GameScene extends Scene {
     );
   }
 
-  update(keyboard, dt) {
+  update(keyboard: KeyboardState, dt: number): void {
     // Pausa: apilamos PauseScene encima (bloqueante) sin tocar el estado del nivel
     if (keyboard.pausePressed) {
       keyboard.pausePressed = false;
@@ -178,6 +198,6 @@ export class GameScene extends Scene {
 }
 
 // Factory de escenas: crea una partida para la definición de nivel seleccionada.
-export function createGameScene(options) {
+export function createGameScene(options: GameSceneOptions): GameScene {
   return new GameScene(options);
 }

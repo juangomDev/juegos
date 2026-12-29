@@ -6,7 +6,7 @@
 
 export const TILE = 32;
 export const COLS = 50;
-export const ROWS = 21; // 50x21 celdas = 1600x672 mundo lógico (16:9 aprox)
+export const ROWS = 21; // 50x21 celdas = 1600x672 mundo lógico
 export const WIDTH = COLS * TILE;
 export const HEIGHT = ROWS * TILE;
 
@@ -45,7 +45,7 @@ export const TEMPLATES = Object.freeze({
   coin:     Object.freeze({ wTiles: 1, hTiles: 1, color: '#ffca3a' }),
 });
 
-// Agrupación cómoda: punto de entrada para main.js y las escenas
+// Agrupación cómoda: punto de entrada para main.ts y las escenas
 export const CONFIG = Object.freeze({
   TILE, COLS, ROWS, WIDTH, HEIGHT,
   PHYSICS, PLAYER, GAME, FONT, TEMPLATES,

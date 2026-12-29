@@ -1,4 +1,16 @@
-export const LEVELS = Object.freeze([
+export interface PositionDef {
+  col: number;
+  rowOffset: number;
+}
+
+export interface LevelDefinition {
+  name: string;
+  platforms: PositionDef[];
+  collectibles: PositionDef[];
+  goal: PositionDef;
+}
+
+export const LEVELS: readonly LevelDefinition[] = Object.freeze([
   Object.freeze({
     name: 'Pradera',
     platforms: [

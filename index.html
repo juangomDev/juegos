@@ -10,12 +10,13 @@
   <main class="app">
     <h1>Juego de Plataformas</h1>
     <!-- El canvas es el "lienzo" donde se dibuja el juego -->
-    <!-- El tamaño real se calcula automáticamente en JS manteniendo 16:9 -->
+    <!-- El tamaño real se calcula automáticamente en JS manteniendo la proporción del mundo -->
     <canvas id="game"></canvas>
     <p class="hint">Enter elegir/jugar · ← → o A/D elegir/mover · Espacio/W/↑ saltar · En la meta, salta para entrar · Esc/P pausa</p>
   </main>
 
   <!-- type="module" permite usar import/export entre archivos JS -->
-  <script type="module" src="./src/main.js"></script>
+  <!-- Carga el JS compilado por TypeScript desde dist/ (generado con npm run build) -->
+  <script type="module" src="./dist/main.js"></script>
 </body>
 </html>

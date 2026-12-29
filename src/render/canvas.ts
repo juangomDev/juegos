@@ -2,14 +2,28 @@
 // mundo lógico y escalado de coordenadas del mundo al tamaño real de pantalla.
 // No conoce CONFIG: recibe el tamaño del mundo una sola vez al crearse.
 
-export function createRenderer(canvasId, world) {
-  const canvas = document.getElementById(canvasId);
+export interface WorldSize {
+  width: number;
+  height: number;
+}
+
+export interface Renderer {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  world: WorldSize;
+}
+
+export function createRenderer(canvasId: string, world: WorldSize): Renderer {
+  const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
   if (!canvas) {
     throw new Error(`No se encontró el canvas #${canvasId} en index.html`);
   }
   // El "contexto" 2D es el objeto con los métodos para dibujar (rectángulos, etc.)
   const ctx = canvas.getContext('2d');
-  const renderer = { canvas, ctx, world: { width: world.width, height: world.height } };
+  if (!ctx) {
+    throw new Error(`El canvas #${canvasId} no soporta contexto 2D`);
+  }
+  const renderer: Renderer = { canvas, ctx, world: { width: world.width, height: world.height } };
 
   // El renderer es dueño del canvas: también gestiona su reajuste al resize
   resizeRenderer(renderer);
@@ -18,14 +32,14 @@ export function createRenderer(canvasId, world) {
   return renderer;
 }
 
-export function resizeRenderer(renderer) {
+export function resizeRenderer(renderer: Renderer): void {
   const { canvas, world } = renderer;
   const aspect = world.width / world.height;
 
   // Espacio disponible de la ventana (se calcula desde window, no desde el
   // contenedor, para que el propio canvas no altere el cálculo al crecer).
-  const title = document.querySelector('h1');
-  const hint = document.querySelector('.hint');
+  const title = document.querySelector('h1') as HTMLElement | null;
+  const hint = document.querySelector('.hint') as HTMLElement | null;
   const chromeHeight =
     (title ? title.offsetHeight + 12 : 0) +
     (hint ? hint.offsetHeight + 10 : 0) +
@@ -45,7 +59,7 @@ export function resizeRenderer(renderer) {
   canvas.height = Math.round(cssHeight * dpr);
 }
 
-export function beginFrame(renderer) {
+export function beginFrame(renderer: Renderer): void {
   const { ctx, canvas, world } = renderer;
 
   // 1) Resetear transformación y limpiar TODO el lienzo a tamaño real.

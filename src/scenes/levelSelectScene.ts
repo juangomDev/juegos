@@ -2,9 +2,27 @@
 
 import { WIDTH, HEIGHT, FONT } from '../config.js';
 import { Scene } from './scene.js';
+import type { KeyboardState } from '../input/keyboard.js';
+import type { LevelDefinition } from '../world/levelData.js';
 
 export class LevelSelectScene extends Scene {
-  constructor({ levels, highestUnlockedLevel, onSelectLevel, onBack }) {
+  levels: readonly LevelDefinition[];
+  highestUnlockedLevel: number;
+  onSelectLevel: (index: number) => void;
+  onBack: () => void;
+  selectedIndex: number;
+
+  constructor({
+    levels,
+    highestUnlockedLevel,
+    onSelectLevel,
+    onBack,
+  }: {
+    levels: readonly LevelDefinition[];
+    highestUnlockedLevel: number;
+    onSelectLevel: (index: number) => void;
+    onBack: () => void;
+  }) {
     super({ blocking: true });
     this.levels = levels;
     this.highestUnlockedLevel = highestUnlockedLevel;
@@ -80,7 +98,7 @@ export class LevelSelectScene extends Scene {
     });
   }
 
-  update(keyboard) {
+  update(keyboard: KeyboardState): void {
     if (keyboard.pausePressed) {
       keyboard.pausePressed = false;
       this.onBack();

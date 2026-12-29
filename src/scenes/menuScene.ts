@@ -1,11 +1,14 @@
 ﻿// Responsabilidad: pantalla de inicio.
-// No conoce GameScene: recibe un callback onStart que main.js conecta.
+// No conoce GameScene: recibe un callback onStart que main.ts conecta.
 
 import { WIDTH, HEIGHT, FONT } from '../config.js';
 import { Scene } from './scene.js';
+import type { KeyboardState } from '../input/keyboard.js';
 
 export class MenuScene extends Scene {
-  constructor({ onStart }) {
+  onStart: () => void;
+
+  constructor({ onStart }: { onStart: () => void }) {
     super({ blocking: true });
     this.onStart = onStart;
 
@@ -31,7 +34,7 @@ export class MenuScene extends Scene {
     });
   }
 
-  update(keyboard) {
+  update(keyboard: KeyboardState): void {
     if (keyboard.startPressed) {
       keyboard.startPressed = false;
       this.onStart();

@@ -3,31 +3,36 @@
 // intactas, así pausa o victoria no destruyen el estado de la partida.
 // Es genérico: no toca flags de entrada (cada escena consume los suyos).
 
+import type { KeyboardState } from '../input/keyboard.js';
+import type { Scene } from '../scenes/scene.js';
+
 export class SceneManager {
+  stack: Scene[];
+
   constructor() {
     this.stack = [];
   }
 
-  get current() {
+  get current(): Scene | undefined {
     return this.stack[this.stack.length - 1];
   }
 
   // Apilar una pantalla encima (ej. PauseScene o WinScene sobre GameScene)
-  push(scene) {
+  push(scene: Scene): void {
     this.stack.push(scene);
   }
 
   // Quitar la de arriba y volver a la anterior (ej. reanudar la partida)
-  pop() {
+  pop(): Scene | undefined {
     return this.stack.pop();
   }
 
   // Cambiar la pila completa por una sola escena (ej. menú -> juego)
-  replace(scene) {
+  replace(scene: Scene): void {
     this.stack = [scene];
   }
 
-  update(keyboard, dt) {
+  update(keyboard: KeyboardState, dt: number): void {
     const top = this.current;
     if (!top) return;
 
@@ -51,7 +56,7 @@ export class SceneManager {
     }
   }
 
-  draw(ctx) {
+  draw(ctx: CanvasRenderingContext2D): void {
     // Se dibujan todas en orden: la última queda encima (capas/overlays)
     for (const scene of this.stack) {
       scene.draw(ctx);

@@ -3,8 +3,15 @@
 
 import { WIDTH, HEIGHT, FONT } from '../config.js';
 import { Scene } from './scene.js';
+import type { KeyboardState } from '../input/keyboard.js';
+import type { SceneManager } from '../core/sceneManager.js';
 
 export class WinScene extends Scene {
+  manager: SceneManager;
+  onRestart: () => void;
+  onContinue: () => void;
+  onSelectLevel: () => void;
+
   constructor({
     manager,
     levelName,
@@ -14,6 +21,15 @@ export class WinScene extends Scene {
     onContinue,
     onSelectLevel,
     hasNextLevel,
+  }: {
+    manager: SceneManager;
+    levelName: string;
+    coins: number;
+    totalCoins: number;
+    onRestart: () => void;
+    onContinue: () => void;
+    onSelectLevel: () => void;
+    hasNextLevel: boolean;
   }) {
     super({ blocking: true });
     this.manager = manager;
@@ -34,7 +50,7 @@ export class WinScene extends Scene {
       ctx.fillText(
         `Monedas: ${coins}/${totalCoins}`,
         WIDTH / 2,
-        HEIGHT / 2 + 4
+        HEIGHT / 2 + 10
       );
       ctx.fillText(
         hasNextLevel
@@ -46,7 +62,7 @@ export class WinScene extends Scene {
     });
   }
 
-  update(keyboard) {
+  update(keyboard: KeyboardState): void {
     if (keyboard.startPressed) {
       keyboard.startPressed = false;
       this.onContinue();

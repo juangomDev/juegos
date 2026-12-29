@@ -1,0 +1,18 @@
+{
+  "name": "motor-2d-plataformas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Motor 2D en TypeScript sin bundler y juego de plataformas de ejemplo",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc --watch -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "node scripts/dev.mjs",
+    "test": "npm run build && node --test"
+  },
+  "devDependencies": {
+    "serve": "^14.2.4",
+    "typescript": "^5.9.3"
+  }
+}

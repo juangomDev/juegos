@@ -3,12 +3,14 @@
 import { GameObject } from './gameObject.js';
 
 export class Coin extends GameObject {
-  constructor(x, y, w, h, color) {
+  collected: boolean;
+
+  constructor(x: number, y: number, w: number, h: number, color: string) {
     super(x, y, w, h, color);
     this.collected = false;
   }
 
-  draw(ctx) {
+  draw(ctx: CanvasRenderingContext2D): void {
     if (this.collected) return;
 
     ctx.save();

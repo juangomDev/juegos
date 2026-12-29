@@ -15,7 +15,7 @@ import { startLoop } from './core/loop.js';
 
 const CANVAS_ID = 'game';
 
-function bootstrap() {
+function bootstrap(): void {
   // 1) Renderer: dueño del canvas, del tamaño del mundo y del auto-resize
   const renderer = createRenderer(CANVAS_ID, { width: WIDTH, height: HEIGHT });
 
@@ -26,11 +26,11 @@ function bootstrap() {
   // 3) Navegación entre pantallas: menú -> selector de niveles -> partida
   let highestUnlockedLevel = 0;
 
-  function showMenu() {
+  function showMenu(): void {
     sceneManager.replace(new MenuScene({ onStart: showLevelSelect }));
   }
 
-  function showLevelSelect() {
+  function showLevelSelect(): void {
     sceneManager.replace(
       new LevelSelectScene({
         levels: LEVELS,
@@ -41,7 +41,7 @@ function bootstrap() {
     );
   }
 
-  function startLevel(levelIndex) {
+  function startLevel(levelIndex: number): void {
     const levelDefinition = LEVELS[levelIndex];
     if (!levelDefinition || levelIndex > highestUnlockedLevel) return;
 
