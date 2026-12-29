@@ -5,7 +5,7 @@
   "description": "Motor 2D en TypeScript sin bundler y juego de plataformas de ejemplo",
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs",
     "watch": "tsc --watch -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "dev": "node scripts/dev.mjs",

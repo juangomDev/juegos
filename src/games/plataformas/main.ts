@@ -1,5 +1,5 @@
 // Punto de entrada del juego de plataformas, construido SOBRE la librería del motor.
-// Exporta createPlatformerGame para poder montar el juego en tests (sin DOM)
+// Exporta createPlatformerGame para montar el juego en tests (sin DOM)
 // y solo auto-arranca en el navegador si existe <canvas id="game">.
 
 import { WIDTH, HEIGHT, PHYSICS, INPUT_BINDINGS } from './config.js';
@@ -7,11 +7,14 @@ import { Engine } from '../../engine/index.js';
 import { MenuScene } from './scenes/menuScene.js';
 import { LevelSelectScene } from './scenes/levelSelectScene.js';
 import { createGameScene } from './scenes/gameScene.js';
-import { LEVELS } from './world/levelData.js';
+import { LEVELS } from './levelData.js';
+import { registerPlatformerContent } from './prefabs.js';
+import { loadProgress, saveProgress, type StorageLike } from './storage.js';
 
 export interface PlatformerGameOptions {
   canvas?: HTMLCanvasElement;
   canvasId?: string;
+  storage?: StorageLike | null;
 }
 
 export interface PlatformerGame {
@@ -33,8 +36,12 @@ export function createPlatformerGame(
     gravity: PHYSICS.GRAVITY,
   });
   engine.input.bind(INPUT_BINDINGS);
+  registerPlatformerContent(engine);
 
-  let highestUnlockedLevel = 0;
+  // Valida y acota el progreso persistido al rango real de niveles [0, LEVELS.length - 1]
+  const maxIndex = Math.max(0, LEVELS.length - 1);
+  const stored = loadProgress(options.storage).highestUnlockedLevel;
+  let highestUnlockedLevel = Math.min(Math.max(0, stored), maxIndex);
 
   function showMenu(): void {
     engine.scenes.replace(new MenuScene({ onStart: showLevelSelect }));
@@ -53,7 +60,7 @@ export function createPlatformerGame(
 
   function startLevel(levelIndex: number): void {
     const levelDefinition = LEVELS[levelIndex];
-    if (!levelDefinition || levelIndex > highestUnlockedLevel) return;
+    if (!levelDefinition || levelIndex < 0 || levelIndex > highestUnlockedLevel) return;
 
     const nextLevelIndex = levelIndex + 1;
     const hasNextLevel = nextLevelIndex < LEVELS.length;
@@ -65,6 +72,7 @@ export function createPlatformerGame(
           if (hasNextLevel) {
             highestUnlockedLevel = Math.max(highestUnlockedLevel, nextLevelIndex);
           }
+          saveProgress({ highestUnlockedLevel }, options.storage);
         },
         onNextLevel: hasNextLevel ? () => startLevel(nextLevelIndex) : null,
         onSelectLevel: showLevelSelect,

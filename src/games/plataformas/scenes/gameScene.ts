@@ -1,27 +1,23 @@
-﻿// Responsabilidad: la escena jugable (composición: nivel + física + colisiones + reglas).
-// Lee acciones del motor (this.engine.input) SIN modificar su estado.
+﻿// Responsabilidad: la escena jugable construida sobre World + prefabs + behaviors.
+// La lógica de colisiones/física la ejecuta World; las reglas de juego del nivel
+// (monedas, vidas, caída al vacío, meta) se conectan aquí mediante eventos del World
+// y el estado puro de gameState.ts. Input se usa SIEMPRE en modo solo-lectura.
 
-import {
-  TILE, COLS, ROWS, GAME, FONT,
-  PHYSICS, PLAYER, TEMPLATES,
-} from '../config.js';
-import { createLevel, drawLevel, type Level } from '../world/level.js';
-import { createRect } from '../world/entityFactory.js';
-import { Player as PlayerEntity } from '../entities/player.js';
-import { createInitialState, loseLife, resetGame, type GameState } from '../state.js';
+import { GAME, FONT, PHYSICS, TILE } from '../config.js';
+import type { LevelDefinition } from '../levelData.js';
+import { buildLevelData } from '../levelBuilder.js';
+import { registerPlatformerContent } from '../prefabs.js';
+import { createInitialState, loseLife, resetGame, type GameState } from '../gameState.js';
 import {
   Scene,
-  applyGravity,
-  jump,
-  resolveHorizontal,
-  resolveVertical,
-  clampToScreen,
-  aabb,
+  World,
+  Body2D,
+  type Entity,
+  type LevelData,
 } from '../../../engine/index.js';
 import { PauseScene } from './pauseScene.js';
 import { WinScene } from './winScene.js';
 import { GameOverScene } from './gameOverScene.js';
-import type { LevelDefinition } from '../world/levelData.js';
 
 export interface GameSceneOptions {
   levelDefinition: LevelDefinition;
@@ -35,9 +31,13 @@ export class GameScene extends Scene {
   onLevelComplete: () => void;
   onNextLevel: (() => void) | null;
   onSelectLevel: () => void;
-  level: Level;
-  player: PlayerEntity;
-  state: GameState;
+
+  declare world: World;
+  state!: GameState;
+  levelData: LevelData;
+
+  private initialized = false;
+  private subscribed = false;
 
   constructor({
     levelDefinition,
@@ -50,34 +50,17 @@ export class GameScene extends Scene {
     this.onLevelComplete = onLevelComplete;
     this.onNextLevel = onNextLevel;
     this.onSelectLevel = onSelectLevel;
+    this.levelData = buildLevelData(levelDefinition);
 
-    this.level = createLevel({
-      tile: TILE,
-      cols: COLS,
-      rows: ROWS,
-      templates: TEMPLATES,
-      definition: levelDefinition,
-    });
-    this.player = createRect(
-      PlayerEntity,
-      TEMPLATES.player,
-      PLAYER.SPAWN_COL,
-      PLAYER.SPAWN_ROW,
-      TILE,
-      { extra: [PLAYER.SPEED] }
-    );
-    this.state = createInitialState({
-      lives: GAME.STARTING_LIVES,
-      totalCoins: this.level.collectibles.length,
-    });
-
+    // Fondo cielo fijo a pantalla
     this.addLayer((ctx) => {
       ctx.fillStyle = '#87ceeb';
       ctx.fillRect(0, 0, this.engine.viewportWidth, this.engine.viewportHeight);
     });
-    this.addLayer((ctx) => drawLevel(ctx, this.level));
-    this.addLayer((ctx) => this.player.draw(ctx));
-    this.addLayer((ctx) => {
+
+    // HUD en coordenadas de pantalla (mismos textos, posiciones y fuente que el original)
+    this.addScreenLayer((ctx) => {
+      if (!this.state) return;
       ctx.save();
       ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
       ctx.fillRect(16, 16, 430, 56);
@@ -92,22 +75,119 @@ export class GameScene extends Scene {
       );
       ctx.restore();
     });
+
+    // Entidades del nivel dibujadas en capa de mundo (con transformación de cámara)
+    this.addWorldLayer((ctx) => {
+      if (this.world) this.world.draw(ctx);
+    });
   }
+
+  get player(): Entity {
+    return this.world.findByTag('player')[0];
+  }
+
+  onEnter(): void {
+    if (!this.initialized) {
+      if (
+        !this.engine.prefabs.has('player') ||
+        !this.engine.behaviors.has('collectible') ||
+        !this.engine.behaviors.has('goalDoor')
+      ) {
+        registerPlatformerContent(this.engine);
+      }
+
+      this.world = new World(this.engine, {
+        gravity: PHYSICS.GRAVITY,
+        tileSize: TILE,
+      });
+      this.world.loadLevel(this.levelData);
+      this.state = createInitialState({
+        lives: GAME.STARTING_LIVES,
+        totalCoins: this.levelDefinition.collectibles.length,
+      });
+      const p = this.player;
+      if (p) this.world.camera.follow(p);
+      this.initialized = true;
+    }
+
+    if (!this.subscribed) {
+      this.world.events.on('coin:collected', this.handleCoinCollected);
+      this.world.events.on('goal:entered', this.handleGoalEntered);
+      this.subscribed = true;
+    }
+  }
+
+  onExit(): void {
+    if (this.subscribed && this.world) {
+      this.world.events.off('coin:collected', this.handleCoinCollected);
+      this.world.events.off('goal:entered', this.handleGoalEntered);
+      this.subscribed = false;
+    }
+  }
+
+  private readonly handleCoinCollected = (): void => {
+    if (this.state.mode !== 'playing') return;
+    this.state.coins += 1;
+  };
+
+  private readonly handleGoalEntered = (): void => {
+    if (this.state.mode !== 'playing') return;
+    this.state.mode = 'won';
+    this.onLevelComplete();
+    this.engine.scenes.push(
+      new WinScene({
+        levelName: this.levelDefinition.name,
+        coins: this.state.coins,
+        totalCoins: this.state.totalCoins,
+        onRestart: () => this.reset(),
+        onContinue: this.onNextLevel || this.onSelectLevel,
+        onSelectLevel: this.onSelectLevel,
+        hasNextLevel: Boolean(this.onNextLevel),
+      })
+    );
+  };
 
   reset(): void {
-    resetGame(
-      this.state,
-      this.player,
-      this.level.collectibles,
-      GAME.STARTING_LIVES
-    );
+    this.world.loadLevel(this.levelData);
+    resetGame(this.state, GAME.STARTING_LIVES, this.levelDefinition.collectibles.length);
+    const p = this.player;
+    if (p) {
+      this.world.camera.follow(p);
+    }
   }
 
-  update(dt: number): void {
+  private respawnPlayer(): void {
+    const p = this.player;
+    if (!p) return;
+    p.x = p.spawnX;
+    p.y = p.spawnY;
+    const body = p.getBehavior(Body2D);
+    if (body) {
+      body.velX = 0;
+      body.velY = 0;
+      body.onGround = false;
+    }
+    this.world.camera.update();
+  }
+
+  private handleFall(): void {
+    const survived = loseLife(this.state, () => this.respawnPlayer());
+    if (!survived) {
+      this.world.paused = true;
+      this.engine.scenes.push(
+        new GameOverScene({
+          coins: this.state.coins,
+          totalCoins: this.state.totalCoins,
+          onRestart: () => this.reset(),
+          onSelectLevel: this.onSelectLevel,
+        })
+      );
+    }
+  }
+
+  update(_dt: number): void {
     const input = this.engine.input;
     const scenes = this.engine.scenes;
-    const viewportW = this.engine.viewportWidth;
-    const viewportH = this.engine.viewportHeight;
 
     if (input.wasPressed('pause')) {
       scenes.push(
@@ -119,68 +199,15 @@ export class GameScene extends Scene {
       return;
     }
 
-    const jumpPressed = input.wasPressed('jump');
+    if (this.state.mode !== 'playing') return;
 
-    // Meta como puerta: dentro + apoyado + saltar
-    if (
-      jumpPressed &&
-      this.player.onGround &&
-      this.level.goal &&
-      aabb(this.player, this.level.goal)
-    ) {
-      this.state.mode = 'won';
-      this.onLevelComplete();
-      scenes.push(
-        new WinScene({
-          levelName: this.levelDefinition.name,
-          coins: this.state.coins,
-          totalCoins: this.state.totalCoins,
-          onRestart: () => this.reset(),
-          onContinue: this.onNextLevel || this.onSelectLevel,
-          onSelectLevel: this.onSelectLevel,
-          hasNextLevel: Boolean(this.onNextLevel),
-        })
-      );
-      return;
-    }
+    // Las reglas de meta (GoalDoor) y monedas (Collectible) se disparan dentro de world.update
+    this.world.update(_dt);
+    if (this.world.paused || this.state.mode !== 'playing') return;
 
-    applyGravity(this.player, PHYSICS.GRAVITY, dt);
-    if (jumpPressed) {
-      jump(this.player, PHYSICS.JUMP_VELOCITY);
-    }
-
-    this.player.onGround = false;
-
-    this.player.updateHorizontal(
-      { left: input.isDown('left'), right: input.isDown('right') },
-      dt
-    );
-    resolveHorizontal(this.player, this.level.platforms);
-
-    this.player.updateVertical(dt);
-    this.player.onGround = resolveVertical(this.player, this.level.platforms).onGround;
-
-    clampToScreen(this.player, viewportW);
-
-    if (this.player.y > viewportH) {
-      if (!loseLife(this.state, this.player)) {
-        scenes.push(
-          new GameOverScene({
-            coins: this.state.coins,
-            totalCoins: this.state.totalCoins,
-            onRestart: () => this.reset(),
-            onSelectLevel: this.onSelectLevel,
-          })
-        );
-      }
-      return;
-    }
-
-    for (const collectible of this.level.collectibles) {
-      if (!collectible.collected && aabb(this.player, collectible)) {
-        collectible.collected = true;
-        this.state.coins += 1;
-      }
+    const p = this.player;
+    if (p && p.y > this.engine.viewportHeight) {
+      this.handleFall();
     }
   }
 }

@@ -34,6 +34,7 @@ export const FONT = Object.freeze({
   winTitle: 'bold 100px system-ui, sans-serif',
   winBody: '30px system-ui, sans-serif',
   hud: 'bold 28px system-ui, sans-serif',
+  hint: 'bold 22px system-ui, sans-serif',
 });
 
 // Plantillas por tipo (tamaños en TILES, no en píxeles)

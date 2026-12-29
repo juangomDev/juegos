@@ -2,7 +2,7 @@
 
 import { FONT } from '../config.js';
 import { Scene } from '../../../engine/index.js';
-import type { LevelDefinition } from '../world/levelData.js';
+import type { LevelDefinition } from '../levelData.js';
 
 export class LevelSelectScene extends Scene {
   levels: readonly LevelDefinition[];

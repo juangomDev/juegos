@@ -30,16 +30,15 @@ test('Física y colisiones puras del motor siguen funcionando desde dist/engine'
   assert.equal(result.onGround, true);
 });
 
-test('Nivel con platforms: [] crea suelo izquierdo y derecho sin romperse', async () => {
-  const { createLevel } = await import(distUrl('games/plataformas/world/level.js'));
-  const { TEMPLATES, TILE, ROWS } = await import(distUrl('games/plataformas/config.js'));
+test('Nivel con platforms: [] crea suelo izquierdo y derecho sin romperse (LevelData)', async () => {
+  const { buildLevelData } = await import(distUrl('games/plataformas/levelBuilder.js'));
 
-  const emptyLevel = createLevel({
-    tile: TILE,
-    cols: 50,
-    rows: ROWS,
-    templates: TEMPLATES,
-    definition: { name: 'Vacio', platforms: [], collectibles: [], goal: { col: 10, rowOffset: 5 } },
+  const data = buildLevelData({
+    name: 'Vacio',
+    platforms: [],
+    collectibles: [],
+    goal: { col: 10, rowOffset: 5 },
   });
-  assert.equal(emptyLevel.platforms.length, 2);
+  assert.equal(data.instances.filter((i) => i.prefab === 'ground').length, 2);
+  assert.equal(data.instances.filter((i) => i.prefab === 'platform').length, 0);
 });
