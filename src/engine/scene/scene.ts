@@ -54,9 +54,10 @@ export class Scene {
   update(_dt: number): void {}
 
   draw(ctx: CanvasRenderingContext2D): void {
+    // 1) Capas base (fondos a pantalla completa)
     drawLayers(ctx, this.layers);
-    drawLayers(ctx, this.screenLayers);
 
+    // 2) Capas de mundo (afectadas por la cámara)
     if (this.worldLayers.length > 0) {
       ctx.save();
       const cam = this.getCamera();
@@ -64,5 +65,8 @@ export class Scene {
       drawLayers(ctx, this.worldLayers);
       ctx.restore();
     }
+
+    // 3) Capas de pantalla (HUD, menús, overlays): sin cámara y SIEMPRE encima del mundo
+    drawLayers(ctx, this.screenLayers);
   }
 }

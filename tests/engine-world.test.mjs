@@ -490,9 +490,14 @@ test('Scene: addScreenLayer dibuja sin cámara y addWorldLayer dibuja con transl
   const idxScreen = calls.findIndex((c) => c[0] === 'screenDraw');
   const idxWorld = calls.findIndex((c) => c[0] === 'worldDraw');
   const idxTranslate = calls.findIndex((c) => c[0] === 'translate' && c[1] === -300 && c[2] === -120);
+  const idxRestore = calls.findIndex((c) => c[0] === 'restore');
   assert.ok(idxScreen !== -1 && idxWorld !== -1);
-  assert.ok(idxScreen < idxTranslate, 'screenLayer se dibuja antes de aplicar cámara');
-  assert.ok(idxTranslate < idxWorld, 'worldLayer se dibuja después de translate(-cam)');
+  assert.ok(idxTranslate !== -1 && idxTranslate < idxWorld, 'worldLayer se dibuja después de translate(-cam)');
+  assert.ok(idxWorld < idxScreen, 'screenLayer (HUD) se dibuja DESPUÉS de worldLayer para quedar encima');
+  assert.ok(
+    idxRestore !== -1 && idxRestore < idxScreen,
+    'screenLayer se dibuja tras restore(), sin la transformación de cámara'
+  );
 });
 
 test('Patrol y ShapeRenderer: patrulla oscila sin pasarse del rango y dibuja formas', async () => {

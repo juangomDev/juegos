@@ -112,7 +112,7 @@ Construir un **juego de plataformas simple tipo Mario** para la web, usando **HT
 - [x] Separar la definición de los mapas de la lógica que los construye.
 - [x] Crear dos niveles y una pantalla de selección con niveles bloqueados/desbloqueados.
 - [x] Desbloquear el siguiente nivel al ganar y permitir volver al selector desde las pantallas de pausa, victoria y fin.
-- [ ] Guardar el progreso desbloqueado entre sesiones.
+- [x] Guardar el progreso desbloqueado entre sesiones.
 
 ---
 
@@ -121,10 +121,10 @@ Construir un **juego de plataformas simple tipo Mario** para la web, usando **HT
   - Dibujar cajas/valores (velocidad, onGround) para entender qué pasa.
   - **Aprender:** depuración de lógica de juego.
 - [ ] **7.2 Mejoras de aprendizaje (por orden sugerido)**
-  - [ ] Cámara/scroll simple (mundo más grande que la pantalla).
+  - [x] Cámara/scroll simple (mundo más grande que la pantalla) — `Camera2D` del motor + ejemplo `example-zero-g.html` (mundo 2400×1600 con viewport 1600×672).
   - [ ] Sprites y animaciones (reemplazar rectángulos por imágenes).
   - [ ] Tiles/mapa (nivel dibujado desde una grilla).
-  - [ ] Enemigos y peligros (patrulla, daño, reinicio).
+  - [ ] Enemigos y peligros (patrulla, daño, reinicio) — el behavior `patrol` ya existe en el motor y se usa en obstáculos de `zero-g`; falta aplicar daño al jugador en plataformas.
   - [ ] Sonido.
   - **Aprender:** cada mejora introduce un sistema nuevo sobre los fundamentos ya dominados.
 
@@ -141,21 +141,55 @@ Construir un **juego de plataformas simple tipo Mario** para la web, usando **HT
 - [x] Config exporta cada pieza por separado y agrupada en `CONFIG`; física, colisiones y entidades reciben solo valores concretos; `world/entityFactory.js` traduce tiles → píxeles
 - [x] `main.js` como punto de entrada autocontenido (`bootstrap()`): renderer dueño del resize, loop sin config y escenas importando solo las piezas que usan
 
+> Nota: esta jerarquía OOP intermedia (`GameObject`, `cloneAt`, `world/entityFactory.js`) se sustituyó después por el motor reutilizable `src/engine/` basado en **Entidades + Behaviors + Prefabs** y niveles `LevelData` en JSON (ver sección «Motor 2D reutilizable» más abajo).
+
 ## Conceptos clave que dominarás al terminar
-- [ ] Sistema de coordenadas y dibujo en canvas
-- [ ] Bucle de juego (`update` / `draw`) y tiempo
-- [ ] Estado del juego y objetos
-- [ ] Coleccionables, contador y HUD
-- [ ] Vidas, reaparición y fin de partida
-- [ ] Entrada por teclado
-- [ ] Velocidad, gravedad y salto
-- [ ] Colisión AABB (detección) y resolución por ejes
-- [ ] Condiciones de ganar/perder y reinicio
+- [x] Sistema de coordenadas y dibujo en canvas
+- [x] Bucle de juego (`update` / `draw`) y tiempo
+- [x] Estado del juego y objetos
+- [x] Coleccionables, contador y HUD
+- [x] Vidas, reaparición y fin de partida
+- [x] Entrada por teclado
+- [x] Velocidad, gravedad y salto
+- [x] Colisión AABB (detección) y resolución por ejes
+- [x] Condiciones de ganar/perder y reinicio
 
 ## Definición de “terminado” (MVP de aprendizaje)
-- [ ] Se abre en el navegador
-- [ ] Un cuadrado se mueve izquierda/derecha y salta con gravedad
-- [ ] Hay suelo y plataformas y el jugador puede pararse sobre ellas (colisiones correctas)
-- [ ] Al caer fuera de la pantalla, se pierde una vida; al agotarlas, se muestra fin de partida
-- [ ] Se recogen monedas y se actualiza el contador
-- [ ] El código está en `index.html`, `style.css`, `main.js` y entiendes qué hace cada parte
+- [x] Se abre en el navegador
+- [x] Un cuadrado se mueve izquierda/derecha y salta con gravedad
+- [x] Hay suelo y plataformas y el jugador puede pararse sobre ellas (colisiones correctas)
+- [x] Al caer fuera de la pantalla, se pierde una vida; al agotarlas, se muestra fin de partida
+- [x] Se recogen monedas y se actualiza el contador
+- [x] El código está organizado en módulos TypeScript en `src/` (compilados a `dist/` y cargados como ES modules desde `index.html` y `style.css`) y entiendes qué hace cada parte
+
+---
+
+## Motor 2D reutilizable (`src/engine/`) — hecho (Fases A–E)
+- [x] Toolchain TypeScript **sin bundler** (`tsc` con `NodeNext`, `strict: true`, `declaration: true`, salida a `dist/`). `npm run build` limpia `dist/` antes de compilar; `npm run dev` compila en watch y sirve en `http://localhost:3000`.
+- [x] Separación estricta: `src/engine/` no importa nada del juego; el juego vive en `src/games/plataformas/` y otro juego de ejemplo independiente en `src/examples/zero-g/`.
+- [x] `Input` por acciones en **solo lectura** (`isDown`, `wasPressed`), con `endFrame()` llamado automáticamente por `Engine.step(dt)` y simulación de teclas en tests con `keyDown`/`keyUp`.
+- [x] `Engine` ejecutable en navegador (`start()`/`stop()`) y **headless** en Node (`step(dt)` con canvas mock para tests).
+- [x] Escenas con pila (`SceneManager`, overlays bloqueantes como Pausa/Victoria/Game Over) y capas explícitas:
+  - `addLayer(fn)`: fondo a pantalla completa.
+  - `addWorldLayer(fn)`: dibujado con la transformación de `Camera2D` (`translate(-cam.x, -cam.y)`).
+  - `addScreenLayer(fn)`: HUD/interfaz fija a pantalla y dibujada **encima** del mundo.
+- [x] Modelo **Entidades + Behaviors + Prefabs**:
+  - `Entity`, `Behavior` (`onAttach`, `onUpdate`, `onDraw`, `onOverlap`, `priority`, `schema`, `toSpec()`), `BehaviorRegistry` y `PrefabRegistry`.
+  - `World` con gravedad configurable por nivel (incluido `gravity: 0`), `bounds` del mundo, `cameraBounds`, colas diferidas de `spawn`/`destroy`, flag `paused` y bus de eventos propio (`world.events`).
+  - `LevelData` **100% serializable a JSON** (`JSON.stringify`/`parse` sin pérdidas): listo para que un editor visual guarde y cargue niveles.
+- [x] `Camera2D` con `follow(target)` y límites (`bounds`), probada en mundo mayor que la ventana (`example-zero-g.html`).
+- [x] Colisiones AABB por **capas y triggers** (`Collider`: `layer`, `collidesWith`, `solid`) separando resolución sólida por ejes (`resolveHorizontal`/`resolveVertical`/`clampToBounds`) de solapamientos `onOverlap`.
+- [x] Behaviors estándar incluidos en el motor: `shape`, `body`, `collider`, `platformer`, `patrol`.
+- [x] El juego de plataformas reescrito como consumidor puro del motor (prefabs + `levelBuilder` + behaviors propios `Collectible` y `GoalDoor`, persistencia `localStorage` del progreso desbloqueado, `"¡Juego completado!"`, hitbox de moneda `0.6` celdas y ayuda `"Salta ↑"`).
+- [x] Ejemplo `zero-g` (`src/examples/zero-g/main.ts` + `example-zero-g.html`) importando **únicamente** de `engine/index.js`, definiendo behaviors propios (`topDown`, `pickup`), `gravity: 0`, cámara con seguimiento y HUD de puntos en `addScreenLayer`.
+- [x] 33 tests automáticos en `tests/` con `node:test` (`npm test`), verificación visual real en navegador de `index.html` y `example-zero-g.html` sin errores de consola.
+
+## Roadmap pendiente del motor (camino hacia el IDE visual)
+- [ ] **Sprites y animaciones**: behavior `SpriteRenderer` / `Animator` (datos `image`, `frames`, `fps` en `toSpec()`) manteniendo `ShapeRenderer` para prototipos.
+- [ ] **Tilemap / rejilla**: formato `TilemapData` JSON y behavior `TileRenderer` + colisiones por tiles para construir niveles grandes rápidamente.
+- [ ] **Serialización de Prefabs y niveles a archivos JSON**: exportar/importar `LevelData` (guardar en disco desde el editor, cargar con `fetch`) y registro de prefabs definidos en JSON.
+- [ ] **Inspector visual automático**: UI que lea `Behavior.schema` (`number`, `boolean`, `string`, `color`, `min`, `max`, `step`) y escriba sobre instancias vivas, guardando cambios con `toSpec()` / `behaviorOverrides`.
+- [ ] **Editor de escena (drag & drop)**: paleta de prefabs del `PrefabRegistry`, clic para colocar instancias en un `World`, mover/redimensionar arrastrando con snap a `tileSize`, seleccionar y borrar; serializar `instances` de `LevelData`.
+- [ ] **Modo Play / Pausa en caliente dentro del IDE**: alternar entre editar la escena y simular con `engine.step(dt)` sin perder el estado del editor al detener.
+- [ ] **Debug overlay visual** (`7.1 Depurar visualmente`): dibujar cajas AABB de `Collider`, vectores de velocidad (`velX`, `velY`) y estado `onGround` opcionalmente activable (`?debug=1`).
+- [ ] **Enemigos, daño y sonido** en la librería de behaviors reutilizables (daño al solaparse por capas, gestor de audio sin acoplar al motor base).
