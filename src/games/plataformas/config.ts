@@ -45,8 +45,18 @@ export const TEMPLATES = Object.freeze({
   coin:     Object.freeze({ wTiles: 1, hTiles: 1, color: '#ffca3a' }),
 });
 
+// Teclas del juego -> acciones abstractas que consume el motor
+export const INPUT_BINDINGS = Object.freeze({
+  left: ['ArrowLeft', 'KeyA'],
+  right: ['ArrowRight', 'KeyD'],
+  jump: ['Space', 'ArrowUp', 'KeyW'],
+  restart: ['KeyR'],
+  start: ['Enter'],
+  pause: ['Escape', 'KeyP'],
+});
+
 // Agrupación cómoda: punto de entrada para main.ts y las escenas
 export const CONFIG = Object.freeze({
   TILE, COLS, ROWS, WIDTH, HEIGHT,
-  PHYSICS, PLAYER, GAME, FONT, TEMPLATES,
+  PHYSICS, PLAYER, GAME, FONT, TEMPLATES, INPUT_BINDINGS,
 });

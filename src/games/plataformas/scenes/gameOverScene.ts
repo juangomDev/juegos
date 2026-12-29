@@ -1,68 +1,64 @@
 // Responsabilidad: pantalla de fin cuando el jugador se queda sin vidas.
 
-import { WIDTH, HEIGHT, FONT } from '../config.js';
-import { Scene } from './scene.js';
-import type { KeyboardState } from '../input/keyboard.js';
-import type { SceneManager } from '../core/sceneManager.js';
+import { FONT } from '../config.js';
+import { Scene } from '../../../engine/index.js';
 
 export class GameOverScene extends Scene {
-  manager: SceneManager;
   onRestart: () => void;
   onSelectLevel: () => void;
 
   constructor({
-    manager,
     coins,
     totalCoins,
     onRestart,
     onSelectLevel,
   }: {
-    manager: SceneManager;
     coins: number;
     totalCoins: number;
     onRestart: () => void;
     onSelectLevel: () => void;
   }) {
     super({ blocking: true });
-    this.manager = manager;
     this.onRestart = onRestart;
     this.onSelectLevel = onSelectLevel;
 
     this.addLayer((ctx) => {
+      const w = this.engine.viewportWidth;
+      const h = this.engine.viewportHeight;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.fillRect(0, 0, w, h);
 
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.font = FONT.winTitle;
-      ctx.fillText('Fin del juego', WIDTH / 2, HEIGHT / 2 - 44);
+      ctx.fillText('Fin del juego', w / 2, h / 2 - 44);
 
       ctx.font = FONT.winBody;
       ctx.fillText(
         `Monedas: ${coins}/${totalCoins}`,
-        WIDTH / 2,
-        HEIGHT / 2 + 12
+        w / 2,
+        h / 2 + 12
       );
       ctx.fillText(
         'R/Espacio: volver a intentar · Enter: niveles',
-        WIDTH / 2,
-        HEIGHT / 2 + 56
+        w / 2,
+        h / 2 + 56
       );
     });
   }
 
-  update(keyboard: KeyboardState): void {
-    if (keyboard.startPressed) {
-      keyboard.startPressed = false;
+  update(_dt: number): void {
+    const input = this.engine.input;
+    const scenes = this.engine.scenes;
+
+    if (input.wasPressed('start')) {
       this.onSelectLevel();
       return;
     }
 
-    if (keyboard.restartPressed || keyboard.jumpPressed) {
-      keyboard.restartPressed = false;
-      keyboard.jumpPressed = false;
+    if (input.wasPressed('restart') || input.wasPressed('jump')) {
       this.onRestart();
-      this.manager.pop();
+      scenes.pop();
     }
   }
 }

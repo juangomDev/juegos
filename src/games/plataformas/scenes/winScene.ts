@@ -1,19 +1,15 @@
 // Responsabilidad: overlay de victoria sobre GameScene.
 // Recibe onRestart para reiniciar la partida antes de quitarse de la pila.
 
-import { WIDTH, HEIGHT, FONT } from '../config.js';
-import { Scene } from './scene.js';
-import type { KeyboardState } from '../input/keyboard.js';
-import type { SceneManager } from '../core/sceneManager.js';
+import { FONT } from '../config.js';
+import { Scene } from '../../../engine/index.js';
 
 export class WinScene extends Scene {
-  manager: SceneManager;
   onRestart: () => void;
   onContinue: () => void;
   onSelectLevel: () => void;
 
   constructor({
-    manager,
     levelName,
     coins,
     totalCoins,
@@ -22,7 +18,6 @@ export class WinScene extends Scene {
     onSelectLevel,
     hasNextLevel,
   }: {
-    manager: SceneManager;
     levelName: string;
     coins: number;
     totalCoins: number;
@@ -32,54 +27,60 @@ export class WinScene extends Scene {
     hasNextLevel: boolean;
   }) {
     super({ blocking: true });
-    this.manager = manager;
     this.onRestart = onRestart;
     this.onContinue = onContinue;
     this.onSelectLevel = onSelectLevel;
 
     this.addLayer((ctx) => {
+      const w = this.engine.viewportWidth;
+      const h = this.engine.viewportHeight;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.fillRect(0, 0, w, h);
 
       ctx.fillStyle = '#ffffff';
       ctx.textAlign = 'center';
       ctx.font = FONT.winTitle;
-      ctx.fillText(`${levelName} completado`, WIDTH / 2, HEIGHT / 2 - 52);
+      ctx.fillText(`${levelName} completado`, w / 2, h / 2 - 52);
 
       ctx.font = FONT.winBody;
+      if (!hasNextLevel) {
+        ctx.fillStyle = '#ffd166';
+        ctx.fillText('¡Juego completado!', w / 2, h / 2 + 10);
+        ctx.fillStyle = '#ffffff';
+      }
+
       ctx.fillText(
         `Monedas: ${coins}/${totalCoins}`,
-        WIDTH / 2,
-        HEIGHT / 2 + 10
+        w / 2,
+        !hasNextLevel ? h / 2 + 50 : h / 2 + 10
       );
       ctx.fillText(
         hasNextLevel
           ? 'Enter: siguiente · R/Espacio: repetir · Esc: niveles'
           : 'Enter: niveles · R/Espacio: repetir',
-        WIDTH / 2,
-        HEIGHT / 2 + 56
+        w / 2,
+        !hasNextLevel ? h / 2 + 92 : h / 2 + 56
       );
     });
   }
 
-  update(keyboard: KeyboardState): void {
-    if (keyboard.startPressed) {
-      keyboard.startPressed = false;
+  update(_dt: number): void {
+    const input = this.engine.input;
+    const scenes = this.engine.scenes;
+
+    if (input.wasPressed('start')) {
       this.onContinue();
       return;
     }
 
-    if (keyboard.pausePressed) {
-      keyboard.pausePressed = false;
+    if (input.wasPressed('pause')) {
       this.onSelectLevel();
       return;
     }
 
-    if (keyboard.restartPressed || keyboard.jumpPressed) {
-      keyboard.restartPressed = false;
-      keyboard.jumpPressed = false;
+    if (input.wasPressed('restart') || input.wasPressed('jump')) {
       this.onRestart();
-      this.manager.pop();
+      scenes.pop();
     }
   }
 }
