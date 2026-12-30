@@ -8,7 +8,7 @@ const distUrl = (rel) => new URL(`dist/${rel}`, rootUrl).href;
 const fileUrl = (rel) => new URL(rel, rootUrl);
 
 async function loadZeroG() {
-  return import(distUrl('examples/zero-g/main.js'));
+  return import(distUrl('games/zero-g/main.js'));
 }
 
 function makeGame(options = {}) {
@@ -34,8 +34,8 @@ test('zero-g: módulo sin side-effects de DOM y solo importa de engine/index.js'
   assert.equal(typeof globalThis.window, 'undefined');
 
   // Comprobamos estáticamente tanto la fuente .ts como el .js compilado
-  const tsSource = readFileSync(fileUrl('src/examples/zero-g/main.ts'), 'utf8');
-  const jsSource = readFileSync(fileUrl('dist/examples/zero-g/main.js'), 'utf8');
+  const tsSource = readFileSync(fileUrl('src/games/zero-g/main.ts'), 'utf8');
+  const jsSource = readFileSync(fileUrl('dist/games/zero-g/main.js'), 'utf8');
 
   for (const source of [tsSource, jsSource]) {
     const specifiers = [...source.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]);
@@ -260,8 +260,8 @@ test('zero-g: example-zero-g.html existe en la raíz y carga el módulo compilad
   assert.ok(existsSync(htmlPath), 'existe example-zero-g.html en la raíz');
   const html = readFileSync(htmlPath, 'utf8');
   assert.match(html, /type="module"/);
-  assert.match(html, /src="\.\/dist\/examples\/zero-g\/main\.js"/);
+  assert.match(html, /src="\.\/dist\/games\/zero-g\/main\.js"/);
   assert.match(html, /<canvas id="game">/);
   assert.match(html, /href="\.\/style\.css"/);
-  assert.ok(existsSync(fileUrl('dist/examples/zero-g/main.js')), 'existe JS compilado del ejemplo');
+  assert.ok(existsSync(fileUrl('dist/games/zero-g/main.js')), 'existe JS compilado del ejemplo');
 });

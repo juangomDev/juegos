@@ -36,6 +36,7 @@ export function createFakeCanvas() {
       calls.translate += 1;
       currentTransform = [currentTransform[0], 0, 0, currentTransform[3], currentTransform[4] + x, currentTransform[5] + y];
     },
+    rotate() {},
     clearRect() {
       calls.clearRect += 1;
     },
@@ -45,6 +46,8 @@ export function createFakeCanvas() {
     strokeRect() {},
     beginPath() {},
     closePath() {},
+    moveTo() {},
+    lineTo() {},
     arc() {},
     fill() {},
     stroke() {},
